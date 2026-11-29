@@ -17,61 +17,80 @@ _SPREAD = re.compile(rf"{_KEY_START}\.\.\.")
 _CLOSERS = frozenset("}])")
 
 
-def _matching_brace(content: str, opening: int) -> int | None:
-    """Find a closing brace while ignoring braces inside strings and comments."""
-    depth = 0
-    quote = ""
-    escaped = False
-    line_comment = False
-    block_comment = False
-    i = opening
-    while i < len(content):
-        char = content[i]
-        nxt = content[i + 1] if i + 1 < len(content) else ""
-        if line_comment:
-            if char == "\n":
-                line_comment = False
-        elif block_comment:
-            if char == "*" and nxt == "/":
-                block_comment = False
+# A ``/`` after one of these (or at the start of the text) begins a regex literal; after anything else, such as ``)``,
+# ``]``, a name, a number or a string, it is division.
+_REGEX_AFTER_CHARS = frozenset("(,=:[!&|?{};+-*%<>~^")
+_REGEX_AFTER_WORDS = frozenset((
+    "return", "typeof", "instanceof", "in", "of", "new", "delete", "void", "throw", "case", "do", "else", "yield", "await",
+))
+_EXPRESSION_END = ")"   # what a string, template or regex literal counts as when deciding the next ``/``
+
+
+def _is_ident(char: str) -> bool:
+    return char.isalnum() or char in "_$"
+
+
+def _regex_end(text: str, start: int) -> tuple[bool, int]:
+    """Scan the regex literal whose ``/`` is at ``start``: (True, offset after its flags), or (False, end of the line)
+    when it does not close on its line (a regex literal cannot span lines)."""
+    in_class = False
+    i = start + 1
+    while i < len(text):
+        char = text[i]
+        if char in "\r\n":
+            return False, i
+        if char == "\\":
+            if i + 1 < len(text) and text[i + 1] in "\r\n":
+                return False, i + 1
+            i += 2
+            continue
+        if in_class:
+            in_class = char != "]"
+        elif char == "[":
+            in_class = True
+        elif char == "/":
+            i += 1
+            while i < len(text) and "a" <= text[i] <= "z":
                 i += 1
-        elif quote:
-            if escaped:
-                escaped = False
-            elif char == "\\":
-                escaped = True
-            elif char == quote:
-                quote = ""
-        elif char in "'\"`":
-            quote = char
-        elif char == "/" and nxt == "/":
-            line_comment = True
-            i += 1
-        elif char == "/" and nxt == "*":
-            block_comment = True
-            i += 1
-        elif char == "{":
+            return True, i
+        i += 1
+    return False, i
+
+
+def _matching_brace(view: str, opening: int) -> int | None:
+    """The ``}`` closing the ``{`` at ``opening``, counted in :func:`code_view` (strings, regexes and comments are blank)."""
+    depth = 0
+    for i in range(opening, len(view)):
+        char = view[i]
+        if char == "{":
             depth += 1
         elif char == "}":
             depth -= 1
             if depth == 0:
                 return i
-        i += 1
     return None
 
 
 def _blanked_view(text: str, *, top_level: bool) -> str:
-    """``text`` with strings (template literals whole, ``${...}`` included) and comments blanked; with ``top_level``
-    also the contents of nested ``{}``/``[]``/``()``. Same length, so offsets agree; newlines are kept. One pass.
+    """``text`` with strings (template literals whole, ``${...}`` included), regex literals and comments blanked; with
+    ``top_level`` also the contents of nested ``{}``/``[]``/``()``. Same length, so offsets agree; newlines are kept.
+    One pass.
 
     With ``top_level`` the delimiters of each depth-1 bracket are kept, so a bracketed value's closing position can be
     found in the view.
+
+    A ``/`` that is not a comment starts a regex literal when the code before it cannot end an expression (see
+    ``_REGEX_AFTER_CHARS`` and ``_REGEX_AFTER_WORDS``), else it is division. A regex that does not close on its line is
+    taken as division, and so is every later ``/`` on that line, which keeps one bad guess local and the pass linear.
     """
     view = list(text)
     depth = 0
     quote = ""
     escaped = False
     line_comment = block_comment = False
+    prev = ""            # the last significant code character; "" at the start of the text
+    word_start = ident_end = -1   # the span of the last identifier or number character run in the code
+    no_regex_until = 0   # no regex literal starts before this offset (the end of a line where one failed to close)
     i = 0
     while i < len(text):
         char = text[i]
@@ -92,21 +111,40 @@ def _blanked_view(text: str, *, top_level: bool) -> str:
                 escaped = True
             elif char == quote:
                 quote = ""
+                prev = _EXPRESSION_END
         elif char in "'\"`":
             quote = char
-        elif char == "/" and nxt in "/*":
+        elif char == "/" and nxt and nxt in "/*":   # ``nxt`` is "" at the end of the text
             line_comment, block_comment = nxt == "/", nxt == "*"
             view[i] = view[i + 1] = " "
             i += 2
             continue
-        elif char in _OPENERS:
-            keep = depth == 0 or not top_level
-            depth += 1
-        elif char in _CLOSERS:
-            depth = max(depth - 1, 0)
-            keep = depth == 0 or not top_level
         else:
-            keep = depth == 0 or not top_level
+            if char == "/" and i >= no_regex_until and (
+                prev == "" or prev in _REGEX_AFTER_CHARS
+                or (_is_ident(prev) and text[word_start:ident_end + 1] in _REGEX_AFTER_WORDS)
+            ):
+                closed, end = _regex_end(text, i)
+                if closed:
+                    view[i:end] = " " * (end - i)
+                    prev = _EXPRESSION_END
+                    i = end
+                    continue
+                no_regex_until = end
+            if not char.isspace():
+                if _is_ident(char):
+                    if ident_end != i - 1:
+                        word_start = i
+                    ident_end = i
+                prev = char
+            if char in _OPENERS:
+                keep = depth == 0 or not top_level
+                depth += 1
+            elif char in _CLOSERS:
+                depth = max(depth - 1, 0)
+                keep = depth == 0 or not top_level
+            else:
+                keep = depth == 0 or not top_level
         if not keep and char != "\n":
             view[i] = " "
         i += 1
@@ -237,7 +275,7 @@ def _calls(content: str):
         if view[call.start():call.end()] != call.group(0):
             continue
         opening = call.end() - 1
-        closing = _matching_brace(content, opening)
+        closing = _matching_brace(view, opening)
         if closing is not None:
             yield call, opening, closing
 
