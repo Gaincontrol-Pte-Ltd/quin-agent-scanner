@@ -31,7 +31,7 @@ Useful options:
 
 | Option | Meaning |
 |---|---|
-| `-o terminal\|json\|sarif`, `-f FILE` | Output format and destination. |
+| `--format terminal\|json\|sarif`, `-f FILE` | Output format and destination. |
 | `--fail-on caution\|high_risk` | Exit `1` when any skill reaches this verdict (default `high_risk`). |
 | `--baseline FILE` | Ignore findings accepted earlier (see [Baselines](#baselines)). |
 | `--no-vuln-check` | Skip OSV lookups for pinned skill dependencies (offline use). |
@@ -103,7 +103,7 @@ jobs:
       - run: >
           quin-scanner skills scan ./skills
           --baseline skills-baseline.yaml
-          --fail-on caution -o sarif -f skills.sarif
+          --fail-on caution --format sarif -f skills.sarif
       - if: always()
         uses: github/codeql-action/upload-sarif@v3
         with:

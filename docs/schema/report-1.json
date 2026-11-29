@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/Gaincontrol-Pte-Ltd/quin-agent-scanner/main/docs/schema/report-1.json",
   "title": "Quin Scanner report, schema 1.x",
-  "description": "The JSON/YAML report written by `quin-scanner scan -o json|yaml`. Within schema major version 1 fields are never removed, renamed or retyped; new optional fields may appear, so consumers must ignore fields they do not know. See docs/schema/README.md.",
+  "description": "The JSON/YAML report written by `quin-scanner scan --format json|yaml`. Within schema major version 1 fields are never removed, renamed or retyped; new optional fields may appear, so consumers must ignore fields they do not know. See docs/schema/README.md.",
   "type": "object",
   "required": [
     "schema_version", "repo_path", "scan_timestamp", "is_ai_application", "confidence", "capability_tags",
