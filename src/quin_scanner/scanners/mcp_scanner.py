@@ -203,16 +203,20 @@ def discover_implemented_mcp_servers(
 def _group_servers(
     accessor: RepoAccessor, files: set[str], sites: list[McpServerSite],
 ) -> tuple[list[MCPServer], dict[int, MCPServer]]:
-    """One entry per server name, file, scope, language and SDK (#121): a test file that builds the same server in each
+    """One entry per literal server name, file, scope, language and SDK (#121): a test file that builds the same server in each
     test case lists it once, with every constructor line in ``lines``, the union of the tools, and the transport the
     constructions agree on (else ``unknown``). Returns the sorted servers and, for each site (by ``id``), its entry."""
-    groups: dict[tuple[str, str, str, str, str], list[McpServerSite]] = {}
+    groups: dict[tuple[str, str, str, str, str, int | None], list[McpServerSite]] = {}
     for site in sites:
         name = site.name or _fallback_name(accessor, files, site)
-        groups.setdefault((name, site.file_path, scope_of(site.file_path), site.language, site.sdk), []).append(site)
+        # Only a literal name says two constructions are the same server. Unnamed ones (the name falls back to the
+        # package or directory) stay separate: two factories in one file are usually two different servers.
+        apart = None if site.name else (site.line or 0)
+        key = (name, site.file_path, scope_of(site.file_path), site.language, site.sdk, apart)
+        groups.setdefault(key, []).append(site)
     servers: list[MCPServer] = []
     server_of: dict[int, MCPServer] = {}
-    for (name, path, scope, language, sdk), members in groups.items():
+    for (name, path, scope, language, sdk, _apart), members in groups.items():
         lines = sorted({s.line for s in members if s.line is not None})
         transports = {s.transport for s in members}
         server = MCPServer(

@@ -177,6 +177,19 @@ def test_same_named_servers_in_one_file_are_one_entry(tmp_path):
     assert {id(s.server) for s in tool_sites} == {id(server)}
 
 
+def test_unnamed_servers_in_one_file_are_not_merged(tmp_path):
+    # Without a literal name the entry falls back to the package name; two such factories are usually two servers.
+    source = (
+        "from mcp.server.fastmcp import FastMCP\n"
+        "def make_calc(name):\n    return FastMCP(name)\n"
+        "def make_greet(name):\n    return FastMCP(name)\n"
+    )
+    servers, _ = _discover(tmp_path, {"pyproject.toml": '[project]\nname = "pkg"\n', "src/pkg/servers.py": source})
+    assert [(s.name, s.line, s.lines) for s in servers] == [("pkg", 3, []), ("pkg", 5, [])]
+    assign_mcp_server_ids(servers)
+    assert [s.id for s in servers] == ["mcp:pkg@src/pkg/servers.py#1", "mcp:pkg@src/pkg/servers.py#2"]
+
+
 def test_one_constructor_has_no_lines(tmp_path):
     (server,), _ = _discover(tmp_path, {"srv.ts": TS_IMPORT + 'const server = new McpServer({ name: "one" });\n'})
     assert server.lines == [] and "lines" not in server.to_dict()

@@ -1346,7 +1346,7 @@ window.__REPORT_DATA__ = {{REPORT_DATA_JSON}};
     }else{
       /* origin: "code" = implemented in this repository (schema 1.1), else configured in an MCP client config file */
       /* filter_scope: configured servers count as production; lines: every constructor line of a grouped server (#121) */
-      var mcpRows=mcps.map(function(m){var code=m.source==="code";return{tool_name:m.name,tool_type:"mcp_server",origin:code?"implemented":"configured",source_file:m.source_file,line_number:code?m.line:null,lines:code&&m.lines&&m.lines.length>1?m.lines:null,transport:code?"":m.transport,scope:code?m.scope:"",filter_scope:code?(m.scope||"production"):"production",tools_count:code?(m.tools||[]).length:null}});
+      var mcpRows=mcps.map(function(m){var code=m.source==="code";return{tool_name:m.name,tool_type:"mcp_server",origin:code?"implemented":"configured",source_file:m.source_file,line_number:code?m.line:null,lines:code&&m.lines&&m.lines.length>1?m.lines:null,transport:(code&&m.transport==="unknown")?"":m.transport,scope:code?m.scope:"",filter_scope:code?(m.scope||"production"):"production",tools_count:code?(m.tools||[]).length:null}});
       mcpTools.forEach(function(t){mcpRows.push({tool_name:t.tool_name,tool_type:"mcp_tool",origin:"",source_file:t.source_file,line_number:t.line_number,lines:null,transport:"",scope:t.scope||"",filter_scope:t.scope||"production",tools_count:null})});
       var dash='<span style="color:var(--color-muted)">&mdash;</span>';
       var mcpScope=mcpRows.some(function(r){return r.filter_scope==="production"})?"production":"all";
