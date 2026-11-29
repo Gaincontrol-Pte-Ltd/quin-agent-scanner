@@ -260,6 +260,239 @@ def test_tools_on_a_server_from_another_file_are_loose():
     assert [(t.receiver, t.name) for t in loose] == [("server", "echo")]
 
 
+# ── #120: add_tool, identifier tool lists, run-time names, transport ─────────────────────────────────────────────────
+
+def _transports(code: str, path: str = "server.py"):
+    servers, _ = mcp_sites(code, path)
+    return {s.name: s.transport for s in servers}
+
+
+def test_python_add_tool_by_function_and_by_name():
+    servers, loose = _py(
+        "from mcp.server.fastmcp import FastMCP\n"
+        "def search(q): ...\n"
+        "def fetch(url): ...\n"
+        "class Holder:\n    def method(self): ...\n    def register(self, mcp):\n        mcp.add_tool(self.method)\n"
+        "server = FastMCP('demo')\n"
+        "server.add_tool(search)\n"
+        "server.add_tool(fetch, name='get_url')\n"
+        "NAME = 'constant_name'\n"
+        "server.add_tool(fetch, name=NAME)\n"
+    )
+    assert servers == {("demo", "mcp"): ["constant_name", "get_url", "search"]}
+    assert loose == []   # `mcp` in Holder.register is a parameter, not an imported server
+
+
+def test_python_add_tool_with_tool_from_function():
+    servers, _ = _py(
+        "from fastmcp import FastMCP\nfrom fastmcp.tools import Tool\n"
+        "def lookup(): ...\n"
+        "mcp = FastMCP('f')\n"
+        "mcp.add_tool(Tool.from_function(lookup))\n"
+        "mcp.add_tool(Tool.from_function(lookup, name='find'))\n"
+    )
+    assert servers == {("f", "fastmcp"): ["find", "lookup"]}
+
+
+def test_python_add_tool_negatives():
+    servers, loose = _py(
+        "from mcp.server.fastmcp import FastMCP\n"
+        "from tools import imported_fn\n"
+        "def search(q): ...\n"
+        "server = FastMCP('demo')\n"
+        "agent = Agent()\n"
+        "agent.add_tool(search)\n"                         # another object's add_tool
+        "server.add_tool(imported_fn)\n"                   # not a def of this file: its __name__ is not known here
+        "server.add_tool(lambda: 1)\n"
+        "server.add_tool(search, name=f'x_{PREFIX}')\n"    # a name built at run time is not the function's name
+        "# server.add_tool(search, name='commented')\n"
+    )
+    assert servers == {("demo", "mcp"): []}
+    assert loose == []
+
+
+def test_python_add_tool_on_an_imported_server_is_loose():
+    _, loose = _py("from app.server import mcp\ndef ping(): ...\nmcp.add_tool(ping)\n", "tools.py")
+    assert [(t.receiver, t.name) for t in loose] == [("mcp", "ping")]
+
+
+def test_python_low_level_list_tools_returning_module_level_tool_variables():
+    servers, _ = _py(
+        "from mcp.server import Server\nfrom mcp.types import Tool\n"
+        "SEARCH_TOOL = Tool(name='search', inputSchema={})\n"
+        "FETCH_TOOL = Tool(name='fetch', inputSchema={})\n"
+        "UNUSED_TOOL = Tool(name='unused', inputSchema={})\n"
+        "server = Server('low')\n"
+        "@server.list_tools()\n"
+        "async def list_tools():\n    return [SEARCH_TOOL, FETCH_TOOL, UNDEFINED_TOOL]\n"
+    )
+    assert servers == {("low", "mcp"): ["fetch", "search"]}
+
+
+@pytest.mark.parametrize(("run", "expected"), [
+    ("mcp.run(transport='stdio')", "stdio"),
+    ("mcp.run('sse')", "sse"),
+    ("mcp.run(transport='streamable-http', host='0.0.0.0')", "http"),
+    ("mcp.run(transport='http')", "http"),
+    ("mcp.run()", "stdio"),                                   # the SDK's default
+    ("mcp.run(transport=TRANSPORT)", "sse"),                  # a module constant
+    ("import asyncio\nasyncio.run(mcp.run_stdio_async())", "stdio"),
+    ("mcp.run(transport=args.transport)", "unknown"),         # not a literal
+    ("mcp.run(**options)", "unknown"),
+    ("mcp.run(transport='carrier-pigeon')", "unknown"),
+    ("if x:\n    mcp.run()\nelse:\n    mcp.run(transport='sse')", "unknown"),   # two different transports
+    ("", "unknown"),                                          # never run in this file
+])
+def test_python_high_level_transport(run, expected):
+    code = f"from mcp.server.fastmcp import FastMCP\nTRANSPORT = 'sse'\nmcp = FastMCP('t')\n{run}\n"
+    assert _transports(code) == {"t": expected}
+
+
+def test_python_run_on_another_object_is_not_the_server_transport():
+    code = (
+        "from mcp.server.fastmcp import FastMCP\nmcp = FastMCP('t')\n"
+        "app = Flask(__name__)\napp.run(transport='sse')\n"
+        "# mcp.run(transport='sse')\n"
+    )
+    assert _transports(code) == {"t": "unknown"}
+
+
+def test_python_low_level_stdio_server():
+    code = (
+        "import mcp.server.stdio\nfrom mcp.server import Server\n"
+        "class Wrapper:\n"
+        "    def __init__(self):\n        self.server = Server('wrapped')\n"
+        "    async def run(self):\n"
+        "        async with mcp.server.stdio.stdio_server() as (r, w):\n"
+        "            await self.server.run(r, w, self.server.create_initialization_options())\n"
+    )
+    assert _transports(code) == {"wrapped": "stdio"}
+    code = (
+        "from mcp.server.stdio import stdio_server\nfrom mcp.server.lowlevel import Server\n"
+        "async def main():\n"
+        "    server = Server('plain')\n"
+        "    async with stdio_server() as (r, w):\n        await server.run(r, w, None)\n"
+    )
+    assert _transports(code) == {"plain": "stdio"}
+
+
+def test_python_low_level_without_stdio_server_stays_unknown():
+    # Run over other streams (an HTTP session manager, a test harness), or stdio_server not from the MCP SDK.
+    code = (
+        "from mcp.server import Server\nfrom mylib import stdio_server\n"
+        "server = Server('x')\n"
+        "async def main():\n    async with stdio_server() as (r, w):\n        await server.run(r, w, None)\n"
+    )
+    assert _transports(code) == {"x": "unknown"}
+    code = (
+        "from mcp.server import Server\nfrom mcp.server.stdio import stdio_server\n"
+        "server = Server('x')\n"
+        "async def via_stdio():\n    async with stdio_server() as (r, w):\n        await server.run(r, w, None)\n"
+        "async def via_memory(r, w):\n    await server.run(r, w, None)\n"
+    )
+    assert _transports(code) == {"x": "unknown"}
+
+
+TS_HEAD = (
+    'import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";\n'
+    'import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";\n'
+    'import { SSEServerTransport } from "@modelcontextprotocol/sdk/server/sse.js";\n'
+    'import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";\n'
+    'const server = new McpServer({ name: "t", version: "1" });\n'
+)
+
+
+@pytest.mark.parametrize(("body", "expected"), [
+    ("await server.connect(new StdioServerTransport());", "stdio"),
+    ("const transport = new StdioServerTransport();\nawait server.connect(transport);", "stdio"),
+    ("const transport = new SSEServerTransport('/messages', res);\nawait server.connect(transport);", "sse"),
+    ("let transport: StreamableHTTPServerTransport;\ntransport = new StreamableHTTPServerTransport({});\n"
+     "await server.connect(transport);", "http"),
+    ("const transport = new StdioServerTransport();", "stdio"),   # the only server and the only transport
+    ("const t = new StdioServerTransport();\nawait client.connect(t);", "unknown"),   # connected to something else
+    ("await server.connect(makeTransport());", "unknown"),
+    ("await server.connect(transport);", "unknown"),               # not created in this file
+    ("await server.connect(new StdioServerTransport());\nawait server.connect(new SSEServerTransport('/m', res));",
+     "unknown"),
+    ("// await server.connect(new StdioServerTransport());", "unknown"),
+    ("", "unknown"),
+])
+def test_typescript_transport(body, expected):
+    assert _transports(TS_HEAD + body + "\n", "src/index.ts") == {"t": expected}
+
+
+def test_typescript_transport_class_must_come_from_the_sdk():
+    code = (
+        'import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";\n'
+        'import { StdioServerTransport } from "./my-transport";\n'
+        'const server = new McpServer({ name: "t", version: "1" });\n'
+        "await server.connect(new StdioServerTransport());\n"
+    )
+    assert _transports(code, "src/index.ts") == {"t": "unknown"}
+    # The newer split packages are recognised too.
+    code = (
+        'import { McpServer } from "@modelcontextprotocol/server";\n'
+        'import { NodeStreamableHTTPServerTransport } from "@modelcontextprotocol/node";\n'
+        'const server = new McpServer({ name: "t", version: "1" });\n'
+        "const transport = new NodeStreamableHTTPServerTransport({});\nawait server.connect(transport);\n"
+    )
+    assert _transports(code, "src/index.ts") == {"t": "http"}
+
+
+def test_typescript_two_servers_each_keep_their_transport():
+    code = (
+        TS_HEAD + 'const other = new McpServer({ name: "o", version: "1" });\n'
+        "await server.connect(new StdioServerTransport());\n"
+        "const sse = new SSEServerTransport('/m', res);\nawait other.connect(sse);\n"
+    )
+    assert _transports(code, "src/index.ts") == {"t": "stdio", "o": "sse"}
+
+
+def test_typescript_low_level_tools_referenced_by_identifier():
+    servers, _ = _ts("""
+import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { ListToolsRequestSchema, type Tool } from "@modelcontextprotocol/sdk/types.js";
+const searchTool = { name: "search", description: "Search", inputSchema: { type: "object" } } satisfies Tool;
+const fetchTool: Tool = { name: "fetch", inputSchema: { type: "object", properties: { name: { type: "string" } } } };
+export const echoTool = { name: "echo", inputSchema: {} } as Tool;
+const computed = makeTool("computed");
+const templated = { name: `t_${prefix}`, inputSchema: {} };
+// const commented = { name: "commented" };
+const server = new Server({ name: "low", version: "1" }, { capabilities: { tools: {} } });
+server.setRequestHandler(ListToolsRequestSchema, async () => ({
+  tools: [searchTool, fetchTool, echoTool, computed, templated, commented, importedTool, { name: "inline", inputSchema: {} }],
+}));
+""")
+    assert servers == {"low": ["echo", "fetch", "inline", "search"]}
+
+
+def test_typescript_identifier_declared_twice_with_different_names_is_skipped():
+    servers, _ = _ts("""
+import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+function a() { const tool = { name: "one" }; return tool; }
+function b() { const tool = { name: "two" }; return tool; }
+const server = new Server({ name: "low", version: "1" }, {});
+server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: [tool] }));
+""")
+    assert servers == {"low": []}
+
+
+def test_typescript_names_built_at_run_time_are_left_out_without_error():
+    servers, loose = _ts("""
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+const server = new McpServer({ name: "dyn", version: "1" });
+const prefix = process.env.PREFIX;
+server.tool(`${prefix}_search`, "Search", async () => ({ content: [] }));
+for (const name of ["a", "b"]) {
+  server.registerTool(name, { description: "x" }, async () => ({ content: [] }));
+}
+server.registerTool(getName(), {}, async () => ({ content: [] }));
+server.tool(`static_name`, "Static template", async () => ({ content: [] }));
+""")
+    assert servers == {"dyn": ["static_name"]}
+    assert loose == []
+
+
 # ── Discovery: names, linking, IDs ───────────────────────────────────────────────────────────────────────────────────
 
 def test_discovery_names_links_and_sorts(tmp_path):
@@ -312,12 +545,15 @@ REPO = {
     ".mcp.json": '{"mcpServers": {"docs": {"type": "http", "url": "https://example.com/mcp"}}}',
     "servers/py/pyproject.toml": '[project]\nname = "py-server"\ndependencies = ["mcp"]\n',
     "servers/py/server.py": "from mcp.server.fastmcp import FastMCP\nmcp = FastMCP('py-demo')\n"
-                            "@mcp.tool()\ndef search(q: str) -> str:\n    '''Search the web.'''\n    return q\n",
+                            "@mcp.tool()\ndef search(q: str) -> str:\n    '''Search the web.'''\n    return q\n"
+                            "mcp.run(transport='sse')\n",
     "servers/ts/package.json": '{"name": "ts-server", "dependencies": {"@modelcontextprotocol/sdk": "^1"}}',
     "servers/ts/index.ts": 'import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";\n'
                            'const server = new McpServer({ name: "ts-demo", version: "1" });\n'
                            'server.tool("search", "Search", async () => ({ content: [] }));\n'
-                           'server.registerTool("fetch", { description: "Fetch a URL" }, async () => ({ content: [] }));\n',
+                           'server.registerTool("fetch", { description: "Fetch a URL" }, async () => ({ content: [] }));\n'
+                           'import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";\n'
+                           'await server.connect(new StdioServerTransport());\n',
     "tests/test_server.py": "from fastmcp import FastMCP\nmcp = FastMCP('fixture')\n@mcp.tool\ndef fake(): ...\n",
 }
 
@@ -342,9 +578,9 @@ def test_cli_json_lists_configured_and_implemented_servers(tmp_path):
     report = _cli_scan(tmp_path)
     assert report["mcp_servers"] == [
         {"name": "docs", "transport": "http", "source_file": ".mcp.json", "source": "config"},
-        {"name": "py-demo", "transport": "unknown", "source_file": "servers/py/server.py", "source": "code", "line": 2,
+        {"name": "py-demo", "transport": "sse", "source_file": "servers/py/server.py", "source": "code", "line": 2,
          "scope": "production", "language": "python", "sdk": "mcp", "tools": ["search"]},
-        {"name": "ts-demo", "transport": "unknown", "source_file": "servers/ts/index.ts", "source": "code", "line": 2,
+        {"name": "ts-demo", "transport": "stdio", "source_file": "servers/ts/index.ts", "source": "code", "line": 2,
          "scope": "production", "language": "typescript", "sdk": "@modelcontextprotocol/sdk",
          "tools": ["fetch", "search"]},
         {"name": "fixture", "transport": "unknown", "source_file": "tests/test_server.py", "source": "code", "line": 2,
