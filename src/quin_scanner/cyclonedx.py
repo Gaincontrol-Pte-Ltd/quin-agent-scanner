@@ -16,6 +16,7 @@ from quin_scanner.models import (
     AgentInstance,
     AgentProfile,
     EndpointUsage,
+    MCPServer,
     ModelUsage,
     ScanReport,
     ToolUsage,
@@ -276,11 +277,24 @@ def _agents(
     return sorted(components, key=lambda c: c["bom-ref"])
 
 
-def _services(report: ScanReport, refs: _Refs, graph: dict[str, set[str]]) -> list[dict[str, Any]]:
+def _mcp_ref(server: MCPServer) -> str:
+    """A server's bom-ref is its ID (#122), like agents and tools; ``mcp:<name>`` for a server without one."""
+    return server.id or f"mcp:{server.name}"
+
+
+def _services(
+    report: ScanReport, refs: _Refs, graph: dict[str, set[str]], tool_refs: dict[str, str],
+) -> list[dict[str, Any]]:
+    """MCP servers and LLM endpoint hosts. An implemented MCP server depends on the tool components registered on it."""
+    tools_of: dict[str, set[str]] = {}
+    for tool in report.tool_usages:
+        if tool.server_id and tool.id in tool_refs:
+            tools_of.setdefault(tool.server_id, set()).add(tool_refs[tool.id])
     services: list[dict[str, Any]] = []
-    for server in sorted(
-        report.mcp_servers, key=lambda s: (s.name, s.transport, s.source_file, s.source, s.line or 0, s.scope)
-    ):
+    edges: dict[str, set[str]] = {}
+    for server in sorted(report.mcp_servers, key=lambda s: (
+        _mcp_ref(s), s.name, s.transport, s.source_file, s.source, s.line or 0, s.scope, s.language, s.sdk,
+    )):
         values = {"transport": server.transport}
         if server.source_file:
             values["source_file"] = server.source_file
@@ -291,13 +305,17 @@ def _services(report: ScanReport, refs: _Refs, graph: dict[str, set[str]]) -> li
             values["scope"] = server.scope
             if server.line:
                 values["line"] = str(server.line)
+            if len(server.lines) > 1:
+                values["lines"] = ",".join(str(line) for line in server.lines)
             if server.language:
                 values["language"] = server.language
             if server.sdk:
                 values["sdk"] = server.sdk
             if server.tools:
                 values["tools"] = ",".join(sorted(server.tools))
-        ref = refs.take(f"service:mcp:{server.name}")
+        ref = refs.take(_mcp_ref(server))
+        if server.id and server.id in tools_of:
+            edges[ref] = tools_of.pop(server.id)   # pop: a repeated ID (never produced by Quin) keeps its edges once
         services.append({"bom-ref": ref, "name": server.name or ref,
                          "properties": _properties(**values)})
 
@@ -317,7 +335,7 @@ def _services(report: ScanReport, refs: _Refs, graph: dict[str, set[str]]) -> li
         })
     for service in services:
         graph[ROOT_REF].add(service["bom-ref"])
-        graph[service["bom-ref"]] = set()
+        graph[service["bom-ref"]] = edges.get(service["bom-ref"], set())
     return sorted(services, key=lambda s: s["bom-ref"])
 
 
@@ -365,7 +383,7 @@ def build_bom(report: ScanReport) -> dict[str, Any]:
     tools, tool_refs = _tools(report, refs, graph)
     agents = _agents(report, refs, graph, tool_refs, models_by_name)
     components = framework + models + agents + tools
-    services = _services(report, refs, graph)
+    services = _services(report, refs, graph, tool_refs)
     vulnerabilities = _vulnerabilities(report, refs, framework_ref)
     _claim_occurrence_refs(components, refs)  # last, so no other ref is displaced by an instance id
 

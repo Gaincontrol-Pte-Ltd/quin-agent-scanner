@@ -30,6 +30,11 @@ export interface ToolUsage {
   service_category: string;
   source_file: string;
   line_number: number | null;
+  // Report schema 1.1+:
+  id?: string;
+  scope?: string;
+  // mcp_tool only: the id of the implemented MCP server the tool is registered on.
+  server_id?: string;
 }
 
 export interface MCPServer {
@@ -38,12 +43,16 @@ export interface MCPServer {
   source_file: string;
   // Report schema 1.1+: "config" (named in an MCP client config file) or "code" (implemented in the repository).
   source?: 'config' | 'code';
+  // Stable ID: mcp:<name>, mcp:<name>@<path>, mcp:<name>@<path>#<n>.
+  id?: string;
   // Only when source is "code":
   line?: number | null;
   scope?: string;
   language?: string;
   sdk?: string;
   tools?: string[];
+  // Every constructor line when same-named servers in one file are one entry (line is the first).
+  lines?: number[];
 }
 
 export interface ModelUsage {

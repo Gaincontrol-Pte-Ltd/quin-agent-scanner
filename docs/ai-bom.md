@@ -26,7 +26,7 @@ a project of its own.
 | Model with a literal name | component, `type: machine-learning-model`, `publisher` = provider (omitted when the provider is unknown); each use is an occurrence | `model:<provider>/<name>`, `model:unknown/<name>` without a provider |
 | Agent | component, `type: application`, property `quin:kind=agent`; each instance is an occurrence. An agent without a literal name (`quin:identity=weak`) has its ID as `name` | the agent ID, e.g. `agent:researcher` |
 | Tool | component, `type: application`, property `quin:kind=tool`; its definition is an occurrence | the tool ID, e.g. `tool:search` |
-| MCP server | service | `service:mcp:<name>` |
+| MCP server | service | the server ID, e.g. `mcp:filesystem` or `mcp:s@src/__tests__/a.test.ts` (`mcp:<name>` for a report without IDs) |
 | LLM endpoint (resolved address) | service, `endpoints` = redacted URLs, one per host | `service:endpoint:<host>` |
 | OSV vulnerability in the framework | vulnerability, `affects` = the framework | `vuln:<id>` |
 
@@ -40,8 +40,14 @@ Each agent instance is an `evidence.occurrences` entry with the file, the line, 
 `additionalContext` string such as `scope=test; model=gpt-4o; tools=search,scrape`. `tools=unknown` means the tools
 could not be read from the code (e.g. `tools=get_tools()`); `multiplicity=many` means the agent is created in a loop.
 
-The `dependencies` graph links the repository to the framework, every agent and every service, and each agent to the
-tools and models it is given.
+The `dependencies` graph links the repository to the framework, every agent and every service, each agent to the
+tools and models it is given, and each MCP server implemented in the repository to the `mcp_tool` components registered
+on it (through the tool's `server_id`).
+
+Agents, tools and MCP servers use their report IDs as `bom-ref`, so the ref of an item stays the same as long as its ID
+does. The prefixes (`agent:`, `tool:`, `mcp:`, `model:`, `service:endpoint:`, `vuln:`) keep the groups apart; if two
+items would still share a ref, the second and later get `#2`, `#3`, ... in sorted order. Before MCP servers had IDs
+(#122), their refs were `service:mcp:<name>` with a counter that depended on sort order.
 
 ### `quin:` properties
 
@@ -55,6 +61,7 @@ tools and models it is given.
 | `quin:mcp-source` | MCP servers implemented in the repository | `code` (absent for servers named in a client config file) |
 | `quin:scope` | implemented MCP servers | `production`, `test`, `example` (services have no CycloneDX `scope`) |
 | `quin:line`, `quin:language`, `quin:sdk` | implemented MCP servers | where the server is created, `python` / `typescript` / `javascript`, and the package its class comes from |
+| `quin:lines` | implemented MCP servers created several times in one file | every constructor line, sorted and comma-separated (`quin:line` is the first) |
 | `quin:tools` | implemented MCP servers | the tool names it registers, sorted and comma-separated; each is also an `mcp_tool` component |
 | `quin:endpoint-kind` | endpoints | `hosted_provider`, `local`, `private`, `remote`, `unknown`; a comma-separated list (sorted) when one host has endpoints of several kinds, e.g. `hosted_provider,remote` |
 

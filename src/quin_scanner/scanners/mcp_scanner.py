@@ -184,26 +184,47 @@ def discover_implemented_mcp_servers(
             continue   # one unparseable file never costs the rest
         sites.extend(found)
         loose.extend(unlinked)
+    files = set(file_index.all_files())
+    servers, server_of = _group_servers(accessor, files, sites)
     # A tool is defined where it is registered: in the server's file, or in the file of a linked loose tool.
     tool_sites = [
-        ToolSite(name=t.name, kind="mcp", file_path=site.file_path, line=t.line) for site in sites for t in site.tools
+        ToolSite(name=t.name, kind="mcp", file_path=site.file_path, line=t.line, server=server_of[id(site)])
+        for site in sites for t in site.tools
     ]
-    linked: dict[int, set[str]] = {}
     for tool in loose:
-        server = _link_loose(tool, sites)
-        if server is not None:
-            linked.setdefault(id(server), set()).add(tool.name)
-            tool_sites.append(ToolSite(name=tool.name, kind="mcp", file_path=tool.file_path, line=tool.line))
-    files = set(file_index.all_files())
-    servers: list[MCPServer] = []
-    for site in sites:
-        servers.append(MCPServer(
-            name=site.name or _fallback_name(accessor, files, site), transport=site.transport, source_file=site.file_path,
-            source="code", line=site.line, scope=scope_of(site.file_path), language=site.language, sdk=site.sdk,
-            tools=sorted({t.name for t in site.tools} | linked.get(id(site), set())),
-        ))
-    servers.sort(key=lambda s: (s.source_file, s.line or 0, s.name))
+        linked = _link_loose(tool, sites)
+        if linked is not None:
+            server = server_of[id(linked)]
+            server.tools = sorted(set(server.tools) | {tool.name})
+            tool_sites.append(ToolSite(name=tool.name, kind="mcp", file_path=tool.file_path, line=tool.line, server=server))
     return servers, tool_sites
+
+
+def _group_servers(
+    accessor: RepoAccessor, files: set[str], sites: list[McpServerSite],
+) -> tuple[list[MCPServer], dict[int, MCPServer]]:
+    """One entry per server name, file, scope, language and SDK (#121): a test file that builds the same server in each
+    test case lists it once, with every constructor line in ``lines``, the union of the tools, and the transport the
+    constructions agree on (else ``unknown``). Returns the sorted servers and, for each site (by ``id``), its entry."""
+    groups: dict[tuple[str, str, str, str, str], list[McpServerSite]] = {}
+    for site in sites:
+        name = site.name or _fallback_name(accessor, files, site)
+        groups.setdefault((name, site.file_path, scope_of(site.file_path), site.language, site.sdk), []).append(site)
+    servers: list[MCPServer] = []
+    server_of: dict[int, MCPServer] = {}
+    for (name, path, scope, language, sdk), members in groups.items():
+        lines = sorted({s.line for s in members if s.line is not None})
+        transports = {s.transport for s in members}
+        server = MCPServer(
+            name=name, transport=transports.pop() if len(transports) == 1 else "unknown", source_file=path,
+            source="code", line=lines[0] if lines else None, scope=scope, language=language, sdk=sdk,
+            tools=sorted({t.name for s in members for t in s.tools}), lines=lines if len(lines) > 1 else [],
+        )
+        servers.append(server)
+        for site in members:
+            server_of[id(site)] = server
+    servers.sort(key=lambda s: (s.source_file, s.line or 0, s.name, s.sdk))
+    return servers, server_of
 
 
 def _classify_server_risk(server_name: str, tools: list[str]) -> list[str]:

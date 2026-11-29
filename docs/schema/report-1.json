@@ -160,7 +160,8 @@
         "source_file": {"type": "string"},
         "line_number": {"type": ["integer", "null"]},
         "id": {"type": "string"},
-        "scope": {"type": "string"}
+        "scope": {"type": "string"},
+        "server_id": {"type": "string", "description": "mcp_tool only: the id of the implemented MCP server the tool is registered on, when it is registered on exactly one; absent otherwise and in older reports."}
       }
     },
     "mcpServer": {
@@ -171,11 +172,13 @@
         "transport": {"type": "string"},
         "source_file": {"type": "string"},
         "source": {"type": "string", "description": "config (named in an MCP client config file) or code (implemented in the repository); absent in older reports, which list config entries only."},
+        "id": {"type": "string", "description": "Stable ID: mcp:<name>, mcp:<name>@<source_file> when several entries share the name, mcp:<name>@<source_file>#<n> when several also share the file (n from 1, by line). Absent in older reports."},
         "line": {"type": ["integer", "null"], "description": "Line of the server's constructor; source code only."},
         "scope": {"type": "string", "description": "production, test or example; source code only."},
         "language": {"type": "string", "description": "python, typescript or javascript; source code only."},
         "sdk": {"type": "string", "description": "Package the server class is imported from (mcp, fastmcp, @modelcontextprotocol/sdk, @modelcontextprotocol/server); source code only."},
-        "tools": {"type": "array", "items": {"type": "string"}, "description": "Names of the tools registered on the server, sorted; source code only. Each is also a tool usage of type mcp_tool."}
+        "tools": {"type": "array", "items": {"type": "string"}, "description": "Names of the tools registered on the server, sorted; source code only. Each is also a tool usage of type mcp_tool."},
+        "lines": {"type": "array", "items": {"type": "integer"}, "description": "Every constructor line, sorted, when same-named servers in one file are listed as one entry (line is the first); source code only, absent for a single constructor."}
       }
     },
     "infra": {

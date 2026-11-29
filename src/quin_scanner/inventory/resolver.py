@@ -21,6 +21,7 @@ from quin_scanner.models import (
     AgentToolRelationship,
     EvidenceRef,
     InstanceTool,
+    MCPServer,
     RiskIndicator,
     ToolUsage,
 )
@@ -400,9 +401,13 @@ def _resolve_tools(tool_sites: Iterable[ToolSite], extra_tools: Iterable[ToolUsa
         for path, sites in files.items():
             # A tool registered on an MCP server the repository implements (#71) is an MCP tool.
             tool_type = "mcp_tool" if any(s.kind == "mcp" for s in sites) else "tool_definition"
+            # Its server (#122): only when every registration in this file is on the same server that has an ID.
+            server_ids = {s.server.id if s.server is not None else "" for s in sites if s.kind == "mcp"}
+            server_id = next(iter(server_ids)) if len(server_ids) == 1 else ""
             tools.append(ToolUsage(
                 tool_name=name, tool_type=tool_type, source_file=path, line_number=sites[0].line,
                 id=f"tool:{name}@{path}" if collision else f"tool:{name}", scope=scope_of(path),
+                server_id=server_id or None,
             ))
     # Skills and external services, in a fixed order: the first of a name (case-insensitive) wins, except that an
     # external service types every same-named definition.
@@ -423,6 +428,46 @@ def _resolve_tools(tool_sites: Iterable[ToolSite], extra_tools: Iterable[ToolUsa
                     definition.tool_type = "external_service"
                     definition.service_category = extra.service_category
     return sorted(tools, key=lambda t: t.id)
+
+
+def _server_key(server: MCPServer) -> tuple:
+    """Total order on same-named servers in one file, for the ``#<n>`` of their IDs: by line, then source, transport,
+    and every other field, so numbering never depends on input order."""
+    return (
+        server.line is None, server.line or 0, server.source, server.transport, server.scope, server.language,
+        server.sdk, tuple(server.tools), tuple(server.lines),
+    )
+
+
+def assign_mcp_server_ids(servers: Iterable[MCPServer]) -> None:
+    """Give every MCP server (configured and implemented) its stable ID, in place (#122), with the scheme of tools and
+    agents: ``mcp:<name>`` when no other entry has the name, ``mcp:<name>@<path>`` when several do, and
+    ``mcp:<name>@<path>#<n>`` (1-based, by :func:`_server_key`) when several also share the file. No line numbers
+    otherwise, so editing a file does not change the IDs. Must run before :func:`resolve`, which links tools to them.
+    """
+    servers = list(servers)
+    by_name: dict[str, list[MCPServer]] = defaultdict(list)
+    for server in servers:
+        by_name[server.name].append(server)
+    proposed: list[tuple[str, MCPServer]] = []
+    for name, same_name in sorted(by_name.items()):
+        if len(same_name) == 1:
+            proposed.append((f"mcp:{name}", same_name[0]))
+            continue
+        by_file: dict[str, list[MCPServer]] = defaultdict(list)
+        for server in same_name:
+            by_file[server.source_file].append(server)
+        for path, same_file in sorted(by_file.items()):
+            if len(same_file) == 1:
+                proposed.append((f"mcp:{name}@{path}", same_file[0]))
+            else:
+                ordered = sorted(same_file, key=_server_key)
+                proposed.extend((f"mcp:{name}@{path}#{n}", server) for n, server in enumerate(ordered, 1))
+    # Names are not escaped, so a name with "@" or "#" could repeat another entry's ID; keep IDs unique as agents do.
+    seen: dict[str, int] = defaultdict(int)
+    for server_id, server in sorted(proposed, key=lambda pair: (pair[0], _server_key(pair[1]))):
+        seen[server_id] += 1
+        server.id = server_id if seen[server_id] == 1 else f"{server_id}#{seen[server_id]}"
 
 
 def fallback(agent_sites: Iterable[AgentSite], extra_tools: Iterable[ToolUsage] = ()) -> Inventory:

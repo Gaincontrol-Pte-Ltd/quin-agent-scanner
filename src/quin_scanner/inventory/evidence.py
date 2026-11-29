@@ -3,9 +3,13 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from quin_scanner.redaction import redact_secrets
+
+if TYPE_CHECKING:
+    from quin_scanner.models import MCPServer
 
 
 @dataclass(frozen=True)
@@ -50,6 +54,9 @@ class ToolSite:
     kind: str                                  # the scanner's label: "@tool", "BaseTool", "config", "function", "mcp" (an MCP server tool), ...
     file_path: str
     line: int | None
+    # kind "mcp" only: the implemented server the tool is registered on. Its ``id`` is read when the tool is resolved,
+    # so server IDs must be assigned before :func:`quin_scanner.inventory.resolver.resolve` runs (#122).
+    server: MCPServer | None = field(default=None, compare=False, repr=False)
 
 
 def clean_name(name: str | None) -> str | None:
