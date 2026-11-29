@@ -9,7 +9,7 @@ Quin follows [Semantic Versioning 2.0](https://semver.org/) for the stable surfa
 | Surface | What is covered |
 |---|---|
 | **CLI** | The commands and options listed below, their defaults and their exit codes. |
-| **Report schema** | The JSON and YAML report (`quin-scanner scan -o json\|yaml`) and the JSON envelope of `quin-scanner skills scan -o json`: field names, types and meaning. See [schema/README.md](schema/README.md). |
+| **Report schema** | The JSON and YAML report (`quin-scanner scan --format json\|yaml`) and the JSON envelope of `quin-scanner skills scan --format json`: field names, types and meaning. See [schema/README.md](schema/README.md). |
 | **SARIF and rule IDs** | SARIF output (SARIF 2.1.0) and the identifiers in it: skill rule IDs (`SK-…`) and threat IDs (`T001`–`T014`). |
 | **Config, baseline and Action** | The `scanner-config.yaml` keys, the skills baseline file format, and the inputs and outputs of the GitHub Action. |
 
@@ -18,7 +18,7 @@ Quin follows [Semantic Versioning 2.0](https://semver.org/) for the stable surfa
 - The **Python import API**: `import quin_scanner` internals are private. The CLI is the supported interface.
 - The **web UI** in `ui/`: experimental and not published.
 - The **HTML report**: its layout and markup are for people and may change; machines should read the JSON/YAML report or SARIF.
-- **Human-readable terminal output** (tables, summaries, progress on stderr). Use `-o json` or `-o sarif` for automation.
+- **Human-readable terminal output** (tables, summaries, progress on stderr). Use `--format json` or `--format sarif` for automation.
 - Undocumented keys inside the open maps `metadata` and `coverage`, and the text of evidence snippets, LLM-written summaries and messages.
 
 ## What counts as a breaking change
@@ -45,6 +45,8 @@ Detection improves over time. A rule becoming more or less sensitive can move a 
 ## Deprecation
 
 A deprecated item keeps working. It is announced in the CHANGELOG and listed here, emits a warning on stderr where it is used (CLI options, config keys), and stays for **at least one minor release and 90 days** before it is removed in the next major version.
+
+**Planned for 2.0 (not deprecated yet):** `-o` becomes the output file, and the format is set with `--format` (or `-f`) ([#123](https://github.com/Gaincontrol-Pte-Ltd/quin-agent-scanner/issues/123)). From 1.1 the documentation and help examples use `--format`; `-o FORMAT` keeps working unchanged. A later 1.x will print a deprecation warning when `-o` is given a format, under the rules above, before 2.0 changes it.
 
 ## Rule and threat IDs
 

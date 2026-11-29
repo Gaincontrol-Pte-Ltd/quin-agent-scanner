@@ -34,7 +34,7 @@ Targets accepted by the scan command:
 Examples:
   quin-scanner scan ./my-project
   quin-scanner scan owner/repo --no-llm
-  quin-scanner scan https://github.com/owner/repo -o yaml -d reports/
+  quin-scanner scan https://github.com/owner/repo --format yaml -d reports/
   quin-scanner scan https://dev.azure.com/org/project/_git/repo --azure-token $AZURE_DEVOPS_TOKEN
   quin-scanner scan-batch targets.txt -d reports/
   quin-scanner scan-org my-org --skip-archived --skip-forks
@@ -71,8 +71,8 @@ Exit codes:
 
 Examples:
   quin-scanner scan ./my-project
-  quin-scanner scan owner/repo --no-llm -o yaml
-  quin-scanner scan ./my-project --no-llm -o json -f - | jq .agents
+  quin-scanner scan owner/repo --no-llm --format yaml
+  quin-scanner scan ./my-project --no-llm --format json -f - | jq .agents
   quin-scanner scan owner/repo --min-confidence 0.7 -d reports/
   quin-scanner scan ./my-agent --detect-zino --no-llm
   quin-scanner scan ./my-agent --skills-baseline skills-baseline.yaml
@@ -120,7 +120,7 @@ Exit codes:
 
 Examples:
   quin-scanner scan-batch targets.txt
-  quin-scanner scan-batch targets.txt -d reports/ -o yaml
+  quin-scanner scan-batch targets.txt -d reports/ --format yaml
   quin-scanner scan-batch targets.txt --no-llm
 ```
 
@@ -161,7 +161,7 @@ Exit codes:
 
 Examples:
   quin-scanner scan-org my-org --skip-archived --skip-forks
-  quin-scanner scan-org my-org -d reports/ -o yaml --no-llm
+  quin-scanner scan-org my-org -d reports/ --format yaml --no-llm
   quin-scanner scan-org my-username --github-token $GITHUB_TOKEN
 ```
 
@@ -251,7 +251,7 @@ Examples:
   quin-scanner skills scan ./my-skill
   quin-scanner skills scan downloaded-skill.zip --fail-on caution
   quin-scanner skills scan ./skills --baseline skills-baseline.yaml
-  quin-scanner skills scan https://github.com/owner/repo/tree/main/skills/pdf -o sarif -f skills.sarif
+  quin-scanner skills scan https://github.com/owner/repo/tree/main/skills/pdf --format sarif -f skills.sarif
 ```
 
 ```
