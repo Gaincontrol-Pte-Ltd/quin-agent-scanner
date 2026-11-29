@@ -194,6 +194,10 @@ class MCPServer:
     language: str = ""                   # "python" | "typescript" | "javascript"
     sdk: str = ""                        # the package the server class comes from: "mcp", "fastmcp", "@modelcontextprotocol/sdk", ...
     tools: list[str] = field(default_factory=list)
+    # Every constructor line, sorted, when several same-named servers in one file are one entry (#121); else empty.
+    lines: list[int] = field(default_factory=list)
+    # "mcp:<name>", "mcp:<name>@<path>" when several entries share the name, "...#<n>" when they also share the file (#122).
+    id: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {
@@ -202,6 +206,8 @@ class MCPServer:
             "source_file": self.source_file,
             "source": self.source,
         }
+        if self.id:
+            data["id"] = self.id
         if self.source == "code":
             data.update({
                 "line": self.line,
@@ -210,6 +216,8 @@ class MCPServer:
                 "sdk": self.sdk,
                 "tools": list(self.tools),
             })
+            if len(self.lines) > 1:
+                data["lines"] = list(self.lines)
         return data
 
 
@@ -236,9 +244,10 @@ class ToolUsage:
     line_number: int | None = None
     id: str = ""                         # "tool:<name>", or "tool:<name>@<path>" when two files define the name
     scope: str = "production"
+    server_id: str | None = None         # mcp_tool only: the ID of the implemented MCP server it is registered on (#122)
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        data: dict[str, Any] = {
             "tool_name": self.tool_name,
             "tool_type": self.tool_type,
             "service_category": self.service_category,
@@ -247,6 +256,9 @@ class ToolUsage:
             "id": self.id,
             "scope": self.scope,
         }
+        if self.server_id:
+            data["server_id"] = self.server_id
+        return data
 
 
 @dataclass

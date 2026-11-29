@@ -577,24 +577,26 @@ def _cli_scan(tmp_path) -> dict:
 def test_cli_json_lists_configured_and_implemented_servers(tmp_path):
     report = _cli_scan(tmp_path)
     assert report["mcp_servers"] == [
-        {"name": "docs", "transport": "http", "source_file": ".mcp.json", "source": "config"},
-        {"name": "py-demo", "transport": "sse", "source_file": "servers/py/server.py", "source": "code", "line": 2,
-         "scope": "production", "language": "python", "sdk": "mcp", "tools": ["search"]},
-        {"name": "ts-demo", "transport": "stdio", "source_file": "servers/ts/index.ts", "source": "code", "line": 2,
-         "scope": "production", "language": "typescript", "sdk": "@modelcontextprotocol/sdk",
-         "tools": ["fetch", "search"]},
-        {"name": "fixture", "transport": "unknown", "source_file": "tests/test_server.py", "source": "code", "line": 2,
-         "scope": "test", "language": "python", "sdk": "fastmcp", "tools": ["fake"]},
+        {"name": "docs", "transport": "http", "source_file": ".mcp.json", "source": "config", "id": "mcp:docs"},
+        {"name": "py-demo", "transport": "sse", "source_file": "servers/py/server.py", "source": "code",
+         "id": "mcp:py-demo", "line": 2, "scope": "production", "language": "python", "sdk": "mcp", "tools": ["search"]},
+        {"name": "ts-demo", "transport": "stdio", "source_file": "servers/ts/index.ts", "source": "code",
+         "id": "mcp:ts-demo", "line": 2, "scope": "production", "language": "typescript",
+         "sdk": "@modelcontextprotocol/sdk", "tools": ["fetch", "search"]},
+        {"name": "fixture", "transport": "unknown", "source_file": "tests/test_server.py", "source": "code",
+         "id": "mcp:fixture", "line": 2, "scope": "test", "language": "python", "sdk": "fastmcp", "tools": ["fake"]},
     ]
-    mcp_tools = sorted((t["id"], t["tool_type"], t["source_file"], t["scope"])
+    mcp_tools = sorted((t["id"], t["tool_type"], t["source_file"], t["scope"], t.get("server_id"))
                        for t in report["tool_usages"] if t["tool_type"] == "mcp_tool")
     # `search` is defined in two files, so its IDs carry the path, as for any tool name defined in several files.
+    # Each links to the server it is registered on (#122).
     assert mcp_tools == [
-        ("tool:fake", "mcp_tool", "tests/test_server.py", "test"),
-        ("tool:fetch", "mcp_tool", "servers/ts/index.ts", "production"),
-        ("tool:search@servers/py/server.py", "mcp_tool", "servers/py/server.py", "production"),
-        ("tool:search@servers/ts/index.ts", "mcp_tool", "servers/ts/index.ts", "production"),
+        ("tool:fake", "mcp_tool", "tests/test_server.py", "test", "mcp:fixture"),
+        ("tool:fetch", "mcp_tool", "servers/ts/index.ts", "production", "mcp:ts-demo"),
+        ("tool:search@servers/py/server.py", "mcp_tool", "servers/py/server.py", "production", "mcp:py-demo"),
+        ("tool:search@servers/ts/index.ts", "mcp_tool", "servers/ts/index.ts", "production", "mcp:ts-demo"),
     ]
+    assert all("server_id" not in t for t in report["tool_usages"] if t["tool_type"] != "mcp_tool")
 
 
 def test_an_implemented_server_name_does_not_retype_tools_of_that_name():

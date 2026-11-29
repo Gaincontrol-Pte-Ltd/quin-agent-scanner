@@ -31,7 +31,14 @@ from quin_scanner.models import (
     Vulnerability,
 )
 from quin_scanner.inventory.evidence import clean_name
-from quin_scanner.inventory import AgentSite, Inventory, ToolSite, fallback_inventory, resolve_inventory
+from quin_scanner.inventory import (
+    AgentSite,
+    Inventory,
+    ToolSite,
+    assign_mcp_server_ids,
+    fallback_inventory,
+    resolve_inventory,
+)
 from quin_scanner.vuln_checker import VulnChecker, parse_framework_ref
 from quin_scanner.repo_accessor import RepoAccessor
 from quin_scanner.file_fingerprint import compute_file_fingerprint
@@ -1293,6 +1300,8 @@ class ScanOrchestrator:
         if "mcp" in config.enabled_scanners:
             implemented, mcp_tool_sites = discover_implemented_mcp_servers(cached_accessor, file_index)
             mcp_servers = mcp_servers + implemented
+        # Stable IDs (#122) before the inventory is resolved: implemented MCP tools link to their server's ID.
+        assign_mcp_server_ids(mcp_servers)
         infra = _extract_infra(all_findings)
         tool_services = _extract_tool_services(all_findings)
 

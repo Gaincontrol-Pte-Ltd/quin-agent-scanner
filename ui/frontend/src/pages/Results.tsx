@@ -213,12 +213,13 @@ function ToolRow({ t }: { t: ToolUsage }) {
 
 /* ── MCP row ─────────────────────────────── */
 function McpRow({ s }: { s: MCPServer }) {
+  const more = s.lines && s.lines.length > 1 ? ` (+${s.lines.length - 1})` : '';
   return (
     <tr>
       <td style={{ fontWeight: 600, fontSize: '.85rem' }}>{s.name}</td>
-      <td style={{ fontSize: '.78rem', color: T.muted }}>{s.source === 'code' ? `Implemented (${(s.tools ?? []).length} tools)` : 'Configured'}</td>
+      <td style={{ fontSize: '.78rem', color: T.muted }}>{s.source === 'code' ? `Implemented (${(s.tools ?? []).length} tools${s.scope && s.scope !== 'production' ? `, ${s.scope}` : ''})` : 'Configured'}</td>
       <td><span style={{ fontSize: '.72rem', padding: '2px 7px', borderRadius: 4, background: '#ecfdf5', color: '#065f46', border: '1px solid #a7f3d0', fontFamily: 'Fira Code, monospace' }}>{s.source === 'code' ? '—' : s.transport}</span></td>
-      <td style={{ fontFamily: 'Fira Code, monospace', fontSize: '.75rem', color: T.muted }}>{s.source_file ? (s.line != null ? `${s.source_file}:${s.line}` : s.source_file) : '—'}</td>
+      <td style={{ fontFamily: 'Fira Code, monospace', fontSize: '.75rem', color: T.muted }}>{s.source_file ? (s.line != null ? `${s.source_file}:${s.line}${more}` : s.source_file) : '—'}</td>
     </tr>
   );
 }
@@ -499,7 +500,7 @@ export default function Results() {
 
           {activeTab === 'mcp' && (
             <DataTable headers={['Server Name', 'Origin', 'Transport', 'Source File']} empty={report.mcp_servers.length === 0}>
-              {report.mcp_servers.map((s, i) => <McpRow key={i} s={s} />)}
+              {report.mcp_servers.map((s, i) => <McpRow key={s.id ?? i} s={s} />)}
             </DataTable>
           )}
 

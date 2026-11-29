@@ -1281,7 +1281,7 @@ window.__REPORT_DATA__ = {{REPORT_DATA_JSON}};
 
     /* MCP Servers */
     html+='<div class="section-title section-gap">MCP Servers</div>';
-    html+='<div id="mcp-table-wrap"></div>';
+    html+='<div id="mcp-scope-filter"></div><div id="mcp-table-wrap"></div>';
 
     panel.innerHTML=html;
 
@@ -1345,18 +1345,41 @@ window.__REPORT_DATA__ = {{REPORT_DATA_JSON}};
       $("mcp-table-wrap").innerHTML='<div class="empty">No MCP servers detected.</div>';
     }else{
       /* origin: "code" = implemented in this repository (schema 1.1), else configured in an MCP client config file */
-      var mcpRows=mcps.map(function(m){var code=m.source==="code";return{tool_name:m.name,tool_type:"mcp_server",origin:code?"implemented":"configured",source_file:m.source_file,line_number:code?m.line:null,transport:code?"":m.transport,scope:code?m.scope:"",tools_count:code?(m.tools||[]).length:null}});
-      mcpTools.forEach(function(t){mcpRows.push({tool_name:t.tool_name,tool_type:"mcp_tool",origin:"",source_file:t.source_file,line_number:t.line_number,transport:"",scope:t.scope||"",tools_count:null})});
+      /* filter_scope: configured servers count as production; lines: every constructor line of a grouped server (#121) */
+      var mcpRows=mcps.map(function(m){var code=m.source==="code";return{tool_name:m.name,tool_type:"mcp_server",origin:code?"implemented":"configured",source_file:m.source_file,line_number:code?m.line:null,lines:code&&m.lines&&m.lines.length>1?m.lines:null,transport:(code&&m.transport==="unknown")?"":m.transport,scope:code?m.scope:"",filter_scope:code?(m.scope||"production"):"production",tools_count:code?(m.tools||[]).length:null}});
+      mcpTools.forEach(function(t){mcpRows.push({tool_name:t.tool_name,tool_type:"mcp_tool",origin:"",source_file:t.source_file,line_number:t.line_number,lines:null,transport:"",scope:t.scope||"",filter_scope:t.scope||"production",tools_count:null})});
       var dash='<span style="color:var(--color-muted)">&mdash;</span>';
-      new TableEngine("mcp-table-wrap",[
+      var mcpScope=mcpRows.some(function(r){return r.filter_scope==="production"})?"production":"all";
+      var mcpFilter=$("mcp-scope-filter");
+      var drawMcpFilter=function(){
+        var h='<div class="scope-filter" role="group" aria-label="Filter MCP servers and tools by scope">';
+        [["production","Production"],["test","Test"],["example","Example"],["all","All"]].forEach(function(s){
+          var count=s[0]==="all"?mcpRows.length:mcpRows.filter(function(r){return r.filter_scope===s[0]}).length;
+          h+='<button type="button" data-mcp-scope="'+s[0]+'" aria-pressed="'+(mcpScope===s[0])+'">'+s[1]+' ('+count+')</button>';
+        });
+        mcpFilter.innerHTML=h+'</div>';
+      };
+      var locText=function(r,full){
+        var loc=(full?r.source_file:truncPath(r.source_file,3))+(r.line_number!=null?":"+r.line_number:"");
+        if(r.lines) loc+=full?" (lines "+r.lines.join(", ")+")":" (+"+(r.lines.length-1)+")";
+        return loc;
+      };
+      var mcpTable=new TableEngine("mcp-table-wrap",[
         {key:"tool_name",label:"Name",render:function(r){return '<span class="cell-mono">'+esc(r.tool_name)+'</span>'}},
         {key:"tool_type",label:"Type",render:function(r){return r.tool_type==="mcp_server"?'<span class="pill pill--amber">MCP Server</span>':'<span class="pill pill--amber">MCP Tool</span>'}},
         {key:"origin",label:"Origin",render:function(r){if(!r.origin)return dash;return r.origin==="implemented"?'<span class="pill pill--indigo" title="Implemented in this repository">Implemented</span>':'<span class="pill pill--gray" title="Named in an MCP client config file">Configured</span>'}},
         {key:"transport",label:"Transport",render:function(r){return r.transport?esc(r.transport):dash}},
         {key:"tools_count",label:"Tools",render:function(r){return r.tools_count!=null?'<span class="cell-mono">'+esc(String(r.tools_count))+'</span>':dash}},
         {key:"scope",label:"Scope",render:function(r){return r.scope?esc(r.scope):dash}},
-        {key:"source_file",label:"Source File",render:function(r){var loc=r.source_file+(r.line_number!=null?":"+r.line_number:"");return '<span class="cell-mono" title="'+esc(loc)+'">'+esc(truncPath(r.source_file,3)+(r.line_number!=null?":"+r.line_number:""))+'</span>'}}
+        {key:"source_file",label:"Source File",render:function(r){return '<span class="cell-mono" title="'+esc(locText(r,true))+'">'+esc(locText(r,false))+'</span>'}}
       ],mcpRows,50);
+      var applyMcpScope=function(){drawMcpFilter();mcpTable.setFilter(mcpScope==="all"?null:function(r){return r.filter_scope===mcpScope})};
+      mcpFilter.addEventListener("click",function(e){
+        var b=e.target.closest("button");
+        if(!b||!mcpFilter.contains(b)||!b.dataset.mcpScope) return;
+        mcpScope=b.dataset.mcpScope;applyMcpScope();
+      });
+      applyMcpScope();
     }
   })();
 
