@@ -127,6 +127,11 @@ function VulnCard({ vuln }: { vuln: Vulnerability }) {
 }
 
 /* ── Agent card ─────────────────────────── */
+// The name; for an unnamed agent its display label (#118, e.g. a CrewAI role); else "Unnamed Agent".
+function agentTitle(agent: AgentProfile): string {
+  return agent.name || agent.label || 'Unnamed Agent';
+}
+
 function AgentCard({ agent }: { agent: AgentProfile }) {
   const [open, setOpen] = useState(false);
   const typeColors: Record<string, string> = { supervisor: '#6366f1', worker: '#22c55e', utility: '#f59e0b', unknown: '#9ca3af' };
@@ -142,7 +147,10 @@ function AgentCard({ agent }: { agent: AgentProfile }) {
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontWeight: 700, fontSize: '1rem', color: T.text }}>{agent.name || 'Unnamed Agent'}</span>
+            <span style={{ fontWeight: 700, fontSize: '1rem', color: T.text }}>
+              {agentTitle(agent)}
+              {!agent.name && agent.label && <span style={{ fontWeight: 400, fontSize: '.78rem', color: T.muted }}> (role, unnamed)</span>}
+            </span>
             <span style={{ fontSize: '.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', padding: '2px 8px', borderRadius: 9999, background: `${tc}18`, color: tc, border: `1px solid ${tc}40` }}>
               {agent.agent_type}
             </span>
@@ -477,7 +485,7 @@ export default function Results() {
                   {report.agents.filter((a) => a.risk_signals.length > 0).map((agent, i) => (
                     <div key={i} style={{ marginBottom: 20 }}>
                       <h4 style={{ fontSize: '.82rem', fontWeight: 700, color: T.muted, textTransform: 'uppercase', letterSpacing: '.04em', marginBottom: 8 }}>
-                        {agent.name || 'Unnamed Agent'}
+                        {agentTitle(agent)}
                       </h4>
                       {agent.risk_signals.map((r, j) => <RiskSignalRow key={j} risk={r} />)}
                     </div>

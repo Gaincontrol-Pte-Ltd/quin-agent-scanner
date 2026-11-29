@@ -149,6 +149,7 @@ tr:hover td{background:#fafbfc}
 .agent-card:hover{box-shadow:var(--shadow-md)}
 .agent-card__header{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .agent-card__name{font-weight:700;font-size:1rem}
+.agent-card__hint{font-weight:400;font-size:.78rem;color:var(--color-muted)}
 .agent-card__goal{font-size:.85rem;color:#525252;margin-bottom:12px;line-height:1.6}
 .agent-card__section{margin-bottom:8px}
 .agent-card__label{font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--color-muted);margin-bottom:4px}
@@ -362,6 +363,12 @@ window.__REPORT_DATA__ = {{REPORT_DATA_JSON}};
   function esc(s){
     if(s==null) return "";
     return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
+  // An agent's title as HTML: its name; else its display label (#118, a CrewAI role) with a muted hint; else "Unnamed Agent".
+  function agentTitle(a){
+    if(a.name) return esc(a.name);
+    if(a.label) return esc(a.label)+' <span class="agent-card__hint" title="CrewAI role; the agent has no literal name">(role, unnamed)</span>';
+    return "Unnamed Agent";
   }
   function el(tag,attrs,html){
     var e=document.createElement(tag);
@@ -749,6 +756,10 @@ window.__REPORT_DATA__ = {{REPORT_DATA_JSON}};
     var panel=$("panel-relationships");
     var rows=D.agent_tool_relationships||[];
     if(!rows.length){panel.innerHTML='<div class="empty">No direct agent-to-tool references detected.</div>';return}
+    // An unnamed agent shows its label (#118), looked up by agent ID.
+    var labels=Object.create(null);
+    (D.agents||[]).forEach(function(a){if(a.id&&!a.name&&a.label) labels[a.id]=a.label});
+    rows=rows.map(function(r){return (!r.agent_name&&labels[r.agent_id])?Object.assign({},r,{agent_name:labels[r.agent_id]+" (role, unnamed)"}):r});
     var columns=[
       {key:"agent_name",label:"Agent"},{key:"tool_name",label:"Tool"},
       {key:"source_file",label:"Agent reference",render:function(r){return '<span class="cell-mono" title="'+esc(r.source_file)+'">'+esc(truncPath(r.source_file,3))+(r.line_number?':'+r.line_number:'')+'</span>'}},
@@ -1134,7 +1145,7 @@ window.__REPORT_DATA__ = {{REPORT_DATA_JSON}};
     function card(a){
       var n=(a.instances||[]).length, many=(a.instances||[]).some(function(i){return i.multiplicity==="many"});
       var h='<div class="agent-card">';
-      h+='<div class="agent-card__header"><span class="agent-card__name">'+esc(a.name||"Unnamed Agent")+'</span>'+typeBadge(a.agent_type)+llmTag(a,"agent_type")+'</div>';
+      h+='<div class="agent-card__header"><span class="agent-card__name">'+agentTitle(a)+'</span>'+typeBadge(a.agent_type)+llmTag(a,"agent_type")+'</div>';
       h+='<div class="agent-card__meta"><span class="pill pill--gray">'+esc(a.scope||"production")+'</span>';
       h+='<span class="pill pill--blue">'+n+' instance'+(n===1?"":"s")+(many?" &times;many":"")+'</span>';
       (a.flags||[]).forEach(function(f){h+='<span class="pill agent-flag">'+esc(FLAG_LABELS[f]||f)+'</span>'});

@@ -212,9 +212,12 @@ def _agent(agent: AgentProfile, ref: str) -> dict[str, Any]:
     component: dict[str, Any] = {
         "type": "application",
         "bom-ref": ref,
-        "name": agent.name or ref,
+        # A weak agent's label (#118) is its display name; the bom-ref stays the agent ID.
+        "name": agent.display_name or ref,
         "scope": "required" if agent.scope == "production" else "excluded",
-        "properties": _properties(kind="agent", identity=agent.identity),
+        "properties": _properties(
+            kind="agent", identity=agent.identity, **({"label": agent.label} if agent.label else {}),
+        ),
     }
     # Occurrence bom-refs hold the raw instance id here; _claim_occurrence_refs allocates them once every
     # component and service has its ref, so a component always keeps a bare id.
