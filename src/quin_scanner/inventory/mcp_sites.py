@@ -2,13 +2,18 @@
 
 Python is parsed with ``ast``: ``FastMCP(...)`` / ``MCPServer(...)`` imported from ``mcp.server...`` or ``fastmcp``, and
 the low-level ``Server(...)`` only when imported from ``mcp.server`` or ``mcp.server.lowlevel`` (``Server`` is a common
-name). Tools are functions decorated ``@<server>.tool(...)``, and for low-level servers ``Tool(name=...)`` calls inside
-the ``@<server>.list_tools()`` function.
+name). Tools are functions decorated ``@<server>.tool(...)`` or passed to ``<server>.add_tool(fn[, name=...])``, and for
+low-level servers ``Tool(name=...)`` calls (or module-level variables holding one) in the list-tools handler.
 
 JavaScript/TypeScript is read like ``js_sites``, skipping comments and strings: ``new McpServer({...})`` and
 ``new Server({...})`` when the class is imported from ``@modelcontextprotocol/sdk`` or ``@modelcontextprotocol/server``.
 Tools are ``<server>.tool("name", ...)`` and ``<server>.registerTool("name", ...)`` calls, and for low-level servers the
-``name:`` of the object literals in the ``tools`` array of the ``ListToolsRequestSchema`` handler.
+``name:`` of the object literals in the ``tools`` array of the ``ListToolsRequestSchema`` handler, written inline or as
+an identifier declared ``const x = { name: "..." }`` in the file. Names built at run time are left out: the report has
+no field for unnamed tools.
+
+The transport (#120) is read from how the file runs the server: Python ``run(transport=...)`` and its variants, a
+low-level server run inside the SDK's ``stdio_server()``; TypeScript ``<server>.connect(...)`` with an SDK transport.
 
 A tool registered on a server that is not created in the same file (``server`` passed in as a parameter, or imported
 from the module that creates it) is a :class:`LooseTool`; the caller links it to a server elsewhere in the repository.
@@ -47,6 +52,7 @@ class McpServerSite:
     language: str             # "python" | "typescript" | "javascript"
     sdk: str                  # "mcp", "fastmcp", "@modelcontextprotocol/sdk", "@modelcontextprotocol/server"
     tools: list[McpTool] = field(default_factory=list)
+    transport: str = "unknown"   # "stdio" | "http" | "sse" | "unknown", from how this file runs the server (#120)
 
 
 @dataclass(frozen=True)
@@ -129,6 +135,7 @@ class _PythonModule:
         self.imported: set[str] = set()               # every name bound by an import, relative imports included
         self.modules: dict[str, str] = {}             # local name → module, for ``import a.b [as c]``
         self.constants: dict[str, str] = {}           # ``NAME`` / ``Class.ATTR`` → string literal
+        self.tool_vars: dict[str, ast.Call] = {}      # module-level ``NAME = Tool(...)`` → the call
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom):
                 for alias in node.names:
@@ -143,6 +150,11 @@ class _PythonModule:
                     self.modules[local] = alias.name if alias.asname else alias.name.split(".")[0]
         for node in tree.body:
             self._constant(node, "")
+            if (
+                isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)
+                and isinstance(node.value, ast.Call) and _callee(node.value.func) == "Tool"
+            ):
+                self.tool_vars[node.targets[0].id] = node.value
             if isinstance(node, ast.ClassDef):
                 for item in node.body:
                     self._constant(item, node.name + ".")
@@ -172,10 +184,11 @@ class _PythonModule:
             dotted = dotted[: -len(".value")]
         return self.constants.get(dotted)
 
-    def server_class(self, func: ast.expr) -> tuple[str, bool] | None:
+    def _imported_from(self, func: ast.expr) -> tuple[str, str] | None:
+        """(module, name) of the imported thing ``func`` names: ``Name`` from ``from m import Name``, or a dotted
+        reference through an imported module (``fm.FastMCP``, ``mcp.server.stdio.stdio_server``)."""
         if isinstance(func, ast.Name):
-            imported = self.names.get(func.id)
-            return _py_server_class(*imported) if imported else None
+            return self.names.get(func.id)
         dotted = _dotted(func)
         if dotted is None or "." not in dotted:
             return None
@@ -187,7 +200,15 @@ class _PythonModule:
             module = ".".join(self.names[first])
         else:
             return None
-        return _py_server_class(f"{module}.{rest}" if rest else module, cls)
+        return (f"{module}.{rest}" if rest else module), cls
+
+    def server_class(self, func: ast.expr) -> tuple[str, bool] | None:
+        imported = self._imported_from(func)
+        return _py_server_class(*imported) if imported else None
+
+    def is_stdio_server(self, func: ast.expr) -> bool:
+        """``stdio_server`` of the MCP SDK (``mcp.server.stdio``), which low-level servers run over."""
+        return self._imported_from(func) == ("mcp.server.stdio", "stdio_server")
 
 
 @dataclass
@@ -225,9 +246,18 @@ class _PythonCollector(ast.NodeVisitor):
         self.decorated: list[tuple[str, str, ast.expr, ast.FunctionDef | ast.AsyncFunctionDef, tuple[int, ...]]] = []
         # (receiver, handler expression, scope, line) for ``<server>.add_request_handler("tools/list", ..., handler)``
         self.registered: list[tuple[str, ast.expr, tuple[int, ...], int]] = []
+        # (receiver, call, scope, line) for ``<server>.add_tool(fn, ...)``
+        self.added: list[tuple[str, ast.Call, tuple[int, ...], int]] = []
+        # (receiver, method, call, scope, line, innermost function) for ``<server>.run(...)`` and its variants
+        self.runs: list[tuple[str, str, ast.Call, tuple[int, ...], int, int | None]] = []
+        self.stdio_functions: set[int | None] = set()   # functions (None: module level) that call ``stdio_server()``
 
     def _scope_ids(self) -> tuple[int, ...]:
         return tuple(node_id for node_id, _ in self.scope)
+
+    def _function_id(self) -> int | None:
+        """The innermost enclosing function (None at module or class level)."""
+        return self.scope[-1][0] if self.scope and not self.scope[-1][1] else None
 
     def _class_scope(self) -> tuple[int, ...]:
         """The scope up to the innermost enclosing class (the whole scope when there is none)."""
@@ -297,6 +327,18 @@ class _PythonCollector(ast.NodeVisitor):
             receiver = _dotted(node.func.value)
             if receiver:
                 self.registered.append((receiver, node.args[2], self._scope_ids(), node.lineno))
+        elif isinstance(node.func, ast.Attribute) and node.func.attr == "add_tool" and node.args:
+            receiver = _dotted(node.func.value)
+            if receiver:
+                self.added.append((receiver, node, self._scope_ids(), node.lineno))
+        elif isinstance(node.func, ast.Attribute) and node.func.attr in _PY_RUN_METHODS:
+            receiver = _dotted(node.func.value)
+            if receiver:
+                self.runs.append(
+                    (receiver, node.func.attr, node, self._scope_ids(), node.lineno, self._function_id())
+                )
+        elif self.module.is_stdio_server(node.func):
+            self.stdio_functions.add(self._function_id())
         self.generic_visit(node)
 
     def server_for(self, receiver: str, scope: tuple[int, ...], line: int) -> _PyServer | None:
@@ -308,6 +350,17 @@ class _PythonCollector(ast.NodeVisitor):
         innermost = [s for s in candidates if len(s.scope) == depth]
         before = [s for s in innermost if (s.site.line or 0) <= line]
         return before[-1] if before else innermost[0]
+
+    def function_name(self, node: ast.expr) -> str | None:
+        """The name of the function ``node`` refers to, when it is a ``def`` in this file (``fn``, ``self.fn``)."""
+        if isinstance(node, ast.Name) and node.id in self.functions:
+            return node.id
+        if (
+            isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+            and node.value.id in ("self", "cls") and node.attr in self.functions
+        ):
+            return node.attr
+        return None
 
     def handler_functions(self, handler: ast.expr) -> list[ast.FunctionDef | ast.AsyncFunctionDef]:
         """The functions a handler expression names (``list_tools``, ``self._list_tools``)."""
@@ -331,12 +384,78 @@ def _declared_tools(
     tools: list[McpTool] = []
     for body in bodies:
         for node in ast.walk(body):
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and node.id in collector.module.tool_vars:
+                # ``return [SEARCH_TOOL, FETCH_TOOL]`` with ``SEARCH_TOOL = Tool(name=...)`` at module level (#120).
+                node = collector.module.tool_vars[node.id]
             if isinstance(node, ast.Call) and _callee(node.func) == "Tool":
                 name_node = next((kw.value for kw in node.keywords if kw.arg == "name"), None)
                 name = _clean(collector.module.resolve(name_node))
                 if name:
                     tools.append(McpTool(name, node.lineno))
     return tools
+
+
+_PY_RUN_METHODS = frozenset({
+    "run", "run_async", "run_stdio_async", "run_sse_async", "run_streamable_http_async", "run_http_async",
+})
+# Transports named by ``run(transport=...)``, in the vocabulary of configured servers.
+_PY_TRANSPORTS = {"stdio": "stdio", "sse": "sse", "streamable-http": "http", "streamable_http": "http", "http": "http"}
+_PY_RUN_TRANSPORT = {
+    "run_stdio_async": "stdio", "run_sse_async": "sse", "run_streamable_http_async": "http", "run_http_async": "http",
+}
+
+
+def _added_tool_name(call: ast.Call, collector: _PythonCollector) -> str | None:
+    """The name ``<server>.add_tool(fn, name=...)`` registers: ``name=`` when it is a literal (or constant), else the
+    name of ``fn`` when it is a ``def`` of this file. ``add_tool(Tool.from_function(fn, name=...))`` too."""
+    target = call.args[0]
+    name_node = next((kw.value for kw in call.keywords if kw.arg == "name"), None)
+    if (
+        name_node is None and isinstance(target, ast.Call) and isinstance(target.func, ast.Attribute)
+        and target.func.attr == "from_function" and target.args
+    ):
+        name_node = next((kw.value for kw in target.keywords if kw.arg == "name"), None)
+        target = target.args[0]
+    if name_node is not None:
+        # A name that is not a literal is not the function's name either: leave the tool out rather than guess.
+        return _clean(collector.module.resolve(name_node))
+    return collector.function_name(target)
+
+
+def _run_transport(method: str, call: ast.Call, module: _PythonModule) -> str | None:
+    """The transport a high-level ``run`` call selects; None when it is not a literal. ``run()`` with no transport is
+    stdio, the default of ``FastMCP.run`` / ``MCPServer.run`` in the MCP SDK and of ``fastmcp``."""
+    if method in _PY_RUN_TRANSPORT:
+        return _PY_RUN_TRANSPORT[method]
+    if any(kw.arg is None for kw in call.keywords) or any(isinstance(a, ast.Starred) for a in call.args):
+        return None   # **kwargs / *args may carry it
+    node = next((kw.value for kw in call.keywords if kw.arg == "transport"), None)
+    if node is None and call.args:
+        node = call.args[0]
+    if node is None:
+        return "stdio"
+    value = module.resolve(node)
+    return _PY_TRANSPORTS.get(value.strip().lower()) if value else None
+
+
+def _python_transport(server: _PyServer, collector: _PythonCollector) -> str:
+    """``stdio``/``sse``/``http`` when every run of this server in the file agrees on one, else ``unknown``.
+
+    High-level servers: ``run(transport=...)``, ``run("sse")``, ``run()`` (stdio), ``run_stdio_async()`` and the like.
+    Low-level servers: ``<server>.run(read, write, ...)`` inside a function that opens the SDK's ``stdio_server()``.
+    """
+    seen: set[str | None] = set()
+    for receiver, method, call, scope, line, function in collector.runs:
+        if collector.server_for(receiver, scope, line) is not server:
+            continue
+        if server.low_level:
+            if method == "run":
+                seen.add("stdio" if function in collector.stdio_functions else None)
+        else:
+            seen.add(_run_transport(method, call, collector.module))
+    if len(seen) == 1 and None not in seen:
+        return seen.pop()
+    return "unknown"
 
 
 def _python_sites(tree: ast.Module, path: str) -> tuple[list[McpServerSite], list[LooseTool]]:
@@ -361,12 +480,24 @@ def _python_sites(tree: ast.Module, path: str) -> tuple[list[McpServerSite], lis
         server = collector.server_for(receiver, scope, line)
         if server is not None:
             handlers.setdefault(id(server), []).extend(collector.handler_functions(handler))
+    for receiver, call, scope, line in collector.added:
+        server = collector.server_for(receiver, scope, line)
+        if server is not None and server.low_level:
+            continue   # only the high-level servers have ``add_tool``
+        name = _added_tool_name(call, collector)
+        if not name:
+            continue
+        if server is not None:
+            server.site.tools.append(McpTool(name, line))
+        elif receiver in module.imported:
+            loose.append(LooseTool(receiver, name, path, line, "python"))
     for server in collector.servers:
         functions = handlers.get(id(server), [])
         for handler in server.handlers:
             functions += collector.handler_functions(handler)
         if server.low_level and functions:
             server.site.tools.extend(_declared_tools(collector, functions))
+        server.site.transport = _python_transport(server, collector)
     return [s.site for s in collector.servers], loose
 
 
@@ -393,6 +524,15 @@ _ASSIGNED = re.compile(
 _REGISTRATION = re.compile(rf"(?<![\w$.])((?:this\s*\.\s*)?{_IDENT})\s*\.\s*(tool|registerTool)\s*\(")
 _LIST_TOOLS_HANDLER = re.compile(rf"(?<![\w$.])((?:this\s*\.\s*)?{_IDENT})\s*\.\s*setRequestHandler\s*\(\s*ListToolsRequestSchema\b")
 _TOOLS_ARRAY = re.compile(r"(?:^|[,{\s])tools\s*:\s*\[")
+_CONNECT = re.compile(rf"(?<![\w$.])((?:this\s*\.\s*)?{_IDENT})\s*\.\s*connect\s*\(")
+# Server transport classes of the SDK, in the transport vocabulary of configured servers.
+_JS_TRANSPORTS = {
+    "StdioServerTransport": "stdio",
+    "SSEServerTransport": "sse",
+    "StreamableHTTPServerTransport": "http",
+    "NodeStreamableHTTPServerTransport": "http",
+    "WebStandardStreamableHTTPServerTransport": "http",
+}
 _OPEN_TO_CLOSE = {"(": ")", "[": "]", "{": "}"}
 
 
@@ -403,12 +543,14 @@ def _js_package(source: str) -> str | None:
     return None
 
 
-def _js_imports(content: str, view: str) -> tuple[dict[str, tuple[str, str]], bool]:
-    """Local name → (class, package) for the server classes imported from the MCP SDK (value imports only), and
+def _js_imports(content: str, view: str) -> tuple[dict[str, tuple[str, str]], dict[str, str], bool]:
+    """Local name → (class, package) for the server classes imported from the MCP SDK (value imports only), local
+    name → transport for the server transport classes imported from any ``@modelcontextprotocol/`` package, and
     whether the file imports anything from it at all (types included)."""
     classes: dict[str, tuple[str, str]] = {}
+    transports: dict[str, str] = {}
 
-    def add(specifiers: str, package: str, separator: str) -> None:
+    def add(specifiers: str, package: str | None, source: str, separator: str) -> None:
         for spec in specifiers.split(","):
             spec = spec.strip()
             if not spec or spec.startswith("type "):
@@ -416,19 +558,21 @@ def _js_imports(content: str, view: str) -> tuple[dict[str, tuple[str, str]], bo
             imported, *rest = re.split(separator, spec, maxsplit=1)
             imported = imported.strip()
             local = rest[0].strip() if rest else imported
-            if imported in _JS_SERVER_CLASSES and re.fullmatch(_IDENT, local):
+            if not re.fullmatch(_IDENT, local):
+                continue
+            if package and imported in _JS_SERVER_CLASSES:
                 classes[local] = (imported, package)
+            elif source.startswith("@modelcontextprotocol/") and imported in _JS_TRANSPORTS:
+                transports[local] = _JS_TRANSPORTS[imported]
 
     for match in _IMPORT.finditer(content):
-        package = _js_package(match.group(4))
-        if package and view[match.start()] == content[match.start()] and not match.group(1):
-            add(match.group(2), package, r"\s+as\s+")
+        if view[match.start()] == content[match.start()] and not match.group(1):
+            add(match.group(2), _js_package(match.group(4)), match.group(4), r"\s+as\s+")
     for match in _REQUIRE.finditer(content):
-        package = _js_package(match.group(3))
-        if package and view[match.start()] == content[match.start()]:
-            add(match.group(1), package, r"\s*:\s*")
+        if view[match.start()] == content[match.start()]:
+            add(match.group(1), _js_package(match.group(3)), match.group(3), r"\s*:\s*")
     imports_sdk = any(view[m.start()] == content[m.start()] for m in _IMPORT_ANY.finditer(content))
-    return classes, imports_sdk
+    return classes, transports, imports_sdk
 
 
 def _closing(view: str, opening: int) -> int | None:
@@ -499,9 +643,75 @@ def _receiver(text: str) -> str:
     return re.sub(r"\s+", "", text)
 
 
+def _js_object_name(content: str, view: str, ident: str) -> tuple[str, int] | None:
+    """(name, offset) for ``const <ident> = { name: "...", ... }`` in this file (a type annotation, ``satisfies Tool``
+    or ``as Tool`` allowed), when every declaration of ``ident`` is such an object with the same literal name."""
+    found = [
+        m for m in re.finditer(rf"\b(?:const|let|var)\s+{re.escape(ident)}\s*(?::\s*[^=;]+?)?=\s*", content)
+        if view[m.start()] == content[m.start()]
+    ]
+    names: set[str] = set()
+    for match in found:
+        start = match.end()
+        if start >= len(content) or content[start] != "{":
+            return None
+        closing = _closing(view, start)
+        if closing is None:
+            return None
+        body = content[start + 1:closing]
+        value = _value(body, _top_level_view(body), "name")
+        name = _clean(value[1]) if value and value[0] == "literal" else None
+        if not name:
+            return None
+        names.add(name)
+    return (names.pop(), found[0].start()) if len(names) == 1 else None
+
+
+def _js_transports(
+    content: str, view: str, transports: dict[str, str], servers: list[tuple[int, McpServerSite, bool]],
+    server_for,
+) -> None:
+    """Set the transport of the servers this file connects: ``<server>.connect(new StdioServerTransport())`` or
+    ``<server>.connect(transport)`` with ``transport = new SSEServerTransport(...)`` in the file. With no ``connect``
+    call at all, a file that creates one server and one transport connects them. Conflicting or unresolvable
+    transports leave ``unknown``."""
+    created: list[tuple[str, str | None]] = []   # (transport, variable)
+    for match in _NEW.finditer(content):
+        if view[match.start():match.end()] != match.group(0) or match.group(1) not in transports:
+            continue
+        assigned = _ASSIGNED.search(view[max(0, match.start() - 200):match.start()])
+        var = (assigned.group(1) or assigned.group(2)) if assigned else None
+        created.append((transports[match.group(1)], _receiver(var) if var else None))
+    seen: dict[int, set[str | None]] = {}
+    connects = 0
+    for match in _CONNECT.finditer(content):
+        if view[match.start():match.end()] != match.group(0):
+            continue
+        connects += 1
+        server = server_for(_receiver(match.group(1)), match.start())
+        if server is None:
+            continue
+        i = _skip_space(content, match.end())
+        new = _NEW.match(content, i)
+        ident = re.match(_IDENT, content[i:])
+        if new and view[new.start():new.end()] == new.group(0):
+            kinds = {transports.get(new.group(1))}
+        elif ident and content[_skip_space(content, i + ident.end()):][:1] in (",", ")"):
+            kinds = {kind for kind, var in created if var == ident.group(0)} or {None}
+        else:
+            kinds = {None}
+        seen.setdefault(id(server), set()).update(kinds)
+    if connects == 0 and len(servers) == 1 and len(created) == 1:
+        seen[id(servers[0][1])] = {created[0][0]}
+    for _, site, _ in servers:
+        kinds = seen.get(id(site), set())
+        if len(kinds) == 1 and None not in kinds:
+            site.transport = kinds.pop()
+
+
 def _js_sites(content: str, path: str, language: str) -> tuple[list[McpServerSite], list[LooseTool]]:
     view = code_view(content)
-    classes, imports_sdk = _js_imports(content, view)
+    classes, transports, imports_sdk = _js_imports(content, view)
     if not imports_sdk:
         return [], []
     servers: list[tuple[int, McpServerSite, bool]] = []   # (offset, site, low_level)
@@ -538,6 +748,8 @@ def _js_sites(content: str, path: str, language: str) -> tuple[list[McpServerSit
             continue
         name = _clean(_js_string_arg(content, view, match.end()))
         if not name:
+            # A name built at run time (template with substitutions, loop variable, parameter): there is nowhere to
+            # count an unnamed tool in the report, so it is left out (#120).
             continue
         receiver = _receiver(match.group(1))
         line = _line(content, match.start())
@@ -566,10 +778,17 @@ def _js_sites(content: str, path: str, language: str) -> tuple[list[McpServerSit
                 stripped = item.strip()
                 item_offset = offset + (len(item) - len(item.lstrip()))
                 offset += len(item) + 1
+                if re.fullmatch(_IDENT, stripped):
+                    # ``tools: [searchTool]`` with ``const searchTool = { name: "search", ... }`` in this file.
+                    declared = _js_object_name(content, view, stripped)
+                    if declared:
+                        server.tools.append(McpTool(declared[0], _line(content, declared[1])))
+                    continue
                 if not stripped.startswith("{"):
                     continue
                 body = stripped[1:stripped.rfind("}")] if "}" in stripped else ""
                 found = _value(body, _top_level_view(body), "name")
                 if found and found[0] == "literal" and _clean(found[1]):
                     server.tools.append(McpTool(_clean(found[1]), _line(content, item_offset)))
+    _js_transports(content, view, transports, servers, server_for)
     return [site for _, site, _ in servers], loose
