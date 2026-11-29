@@ -112,6 +112,7 @@
         "source_file": {"type": "string"},
         "id": {"type": "string", "description": "Stable ID: agent:<name>; agent:<name>@<definition path> on a name collision; agent:@<path>#<n> without a literal name."},
         "identity": {"type": "string", "description": "strong (literal name) or weak (no literal name)."},
+        "label": {"type": "string", "description": "Display only, for a weak agent: the literal role= of a CrewAI Agent(...) call. Not part of the agent's identity or ID. Absent when there is none."},
         "scope": {"type": "string", "description": "production, test or example: production if any instance is."},
         "flags": {"type": "array", "items": {"type": "string"}, "description": "name_collision, tool_divergence, model_divergence, ambiguous_instance."},
         "provenance": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Field name to static or llm."},

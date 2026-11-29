@@ -133,9 +133,11 @@ class AgentProfile:
     flags: list[str] = field(default_factory=list)   # name_collision, tool_divergence, model_divergence, ambiguous_instance
     provenance: dict[str, str] = field(default_factory=dict)   # field name -> "static" | "llm"
     instances: list[AgentInstance] = field(default_factory=list)
+    # Display only (#118): a weak agent's human-readable label, e.g. a CrewAI role. Not part of identity or ID.
+    label: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        data: dict[str, Any] = {
             "name": self.name,
             "agent_type": self.agent_type,
             "goal": self.goal,
@@ -151,6 +153,14 @@ class AgentProfile:
             "provenance": self.provenance,
             "instances": [i.to_dict() for i in self.instances],
         }
+        if self.label:
+            data["label"] = self.label
+        return data
+
+    @property
+    def display_name(self) -> str:
+        """The name, else the label (display only), else ""."""
+        return self.name or self.label or ""
 
 
 @dataclass

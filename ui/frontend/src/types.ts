@@ -22,6 +22,8 @@ export interface AgentProfile {
   skills: string[];
   tools: string[];
   source_file: string;
+  // Report schema 1.1+, display only: a weak agent's label (e.g. a CrewAI role). Absent when there is none.
+  label?: string;
 }
 
 export interface ToolUsage {
