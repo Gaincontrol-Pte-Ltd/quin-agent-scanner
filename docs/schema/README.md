@@ -1,6 +1,6 @@
 # Report schema
 
-This describes the JSON and YAML reports (`quin-scanner scan -o json|yaml`, same structure), the JSON envelope of `skills scan -o json`, and the files around them. Stability rules are in [stability.md](../stability.md). The authoritative field-by-field reference is the JSON Schemas [`report-1.json`](report-1.json) and [`skills-scan-1.json`](skills-scan-1.json); this page explains the rules and conventions. Every report and envelope carries `schema_version` (`MAJOR.MINOR`, currently `1.1`). The 1.1 fields are optional in the schema, so a 1.0 report still validates against it.
+This describes the JSON and YAML reports (`quin-scanner scan --format json|yaml`, same structure), the JSON envelope of `skills scan --format json`, and the files around them. Stability rules are in [stability.md](../stability.md). The authoritative field-by-field reference is the JSON Schemas [`report-1.json`](report-1.json) and [`skills-scan-1.json`](skills-scan-1.json); this page explains the rules and conventions. Every report and envelope carries `schema_version` (`MAJOR.MINOR`, currently `1.1`). The 1.1 fields are optional in the schema, so a 1.0 report still validates against it.
 
 ## Compatibility rules
 
@@ -61,7 +61,7 @@ Within a major schema version:
 
 **Tool usage**: `tool_name`, `tool_type` (`tool_definition`, `external_service`, `skill` or `mcp_tool`), `service_category`, `source_file`, `line_number`.
 
-**Agent** (1.1 additions): `id`, `identity` (`strong` or `weak`), `scope` (`production`, `test` or `example`), `flags`, `provenance` (field name → `static` or `llm`; for `risk_signals`, `static` when only the static T006 tool-divergence signal is present, `llm` when only LLM signals are, `mixed` when both are) and `instances`. An agent is identified by its literal name and instructions; every place that creates it is an instance. `tools` is the union of the instances' tools and `source_file` is the definition site. IDs never contain line numbers or prompt text: `agent:<name>`, or `agent:<name>@<definition path>` when two different agents share a name, or `agent:@<path>#<n>` when there is no literal name. Static analysis cannot count runtime objects, so an instance created inside a loop has `multiplicity: many`.
+**Agent** (1.1 additions): `id`, `identity` (`strong` or `weak`), `scope` (`production`, `test` or `example`), `flags`, `provenance` (field name → `static` or `llm`; for `risk_signals`, `static` when only the static T006 tool-divergence signal is present, `llm` when only LLM signals are, `mixed` when both are) and `instances`. An agent is identified by its literal name and instructions; every place that creates it is an instance. `tools` is the union of the instances' tools and `source_file` is the definition site. IDs never contain line numbers or prompt text: `agent:<name>`, or `agent:<name>@<definition path>` when two different agents share a name, or `agent:@<path>#<n>` when there is no literal name. Static analysis cannot count runtime objects, so an instance created inside a loop has `multiplicity: many`. Optional `label` (string, present only when set): a display label for a weak agent, the literal `role=` of a CrewAI `Agent(...)` call (with `Agent` imported from `crewai`), normalised like names; when the agent's instances give different roles, the first instance's in sorted order. It is display only: it never affects the agent's identity, `id`, `name`, instance grouping or flags, and strong agents have none.
 
 **Agent instance**: `id` (`<agent id>/<path>#<n>`), `file`, `line`, `scope`, `multiplicity` (`one` or `many`), `model` (redacted literal or a reference such as `env:MODEL`), `tools` (list of `name`, `tool_id` (string or null) and `resolved`). `tools_known` is false when the instance's tools are not statically known (for example `tools=get_tools()`), so an empty `tools` list means no information, not no tools. Only explicit `tools=[...]` lists are read, and the `tools` of a CrewAI `agents.yaml` entry for an instance that passes no `tools=` of its own.
 
@@ -79,7 +79,7 @@ Flags: `name_collision` (another agent has the same name), `tool_divergence` (in
 
 The remaining record types (`agents`, `model_usages`, `mcp_servers`, `infra`, `vulnerabilities`, `llm_endpoints`, `agent_tool_relationships`, `file_hashes`, `governance`) are documented field by field in [`report-1.json`](report-1.json).
 
-## `skills scan -o json` envelope
+## `skills scan --format json` envelope
 
 `schema_version`, `target`, `scanned_at`, `skills` (list of skill assessments as above), `notes` (list of string), `coverage` (open map), and `metadata` (only when a baseline was used: `skills_baseline` with `file`, `suppressed_count`, `stale_count`).
 

@@ -1,8 +1,8 @@
 # AI-BOM (CycloneDX)
 
-`-o cyclonedx` writes the AI parts of a repository as a [CycloneDX 1.6](https://cyclonedx.org/docs/1.6/json/) JSON BOM:
+`--format cyclonedx` writes the AI parts of a repository as a [CycloneDX 1.6](https://cyclonedx.org/docs/1.6/json/) JSON BOM:
 
-    quin-scanner scan ./my-agent-app -o cyclonedx -f ai-bom.cdx.json
+    quin-scanner scan ./my-agent-app --format cyclonedx -f ai-bom.cdx.json
 
 It works on `scan`, `scan-batch` and `scan-org` (one BOM per repository, named `<repo>_<timestamp>.cdx.json`).
 
@@ -24,7 +24,7 @@ a project of its own.
 | Repository | `metadata.component` (`application`) | `repo` |
 | Framework and version found by static detection | component, `type: framework`, with `purl` | the purl, e.g. `pkg:pypi/crewai@0.80.0` |
 | Model with a literal name | component, `type: machine-learning-model`, `publisher` = provider (omitted when the provider is unknown); each use is an occurrence | `model:<provider>/<name>`, `model:unknown/<name>` without a provider |
-| Agent | component, `type: application`, property `quin:kind=agent`; each instance is an occurrence. An agent without a literal name (`quin:identity=weak`) has its ID as `name` | the agent ID, e.g. `agent:researcher` |
+| Agent | component, `type: application`, property `quin:kind=agent`; each instance is an occurrence. An agent without a literal name (`quin:identity=weak`) has its label (`quin:label`, e.g. a CrewAI role) as `name` when it has one, else its ID | the agent ID, e.g. `agent:researcher` |
 | Tool | component, `type: application`, property `quin:kind=tool`; its definition is an occurrence | the tool ID, e.g. `tool:search` |
 | MCP server | service | the server ID, e.g. `mcp:filesystem` or `mcp:s@src/__tests__/a.test.ts` (`mcp:<name>` for a report without IDs) |
 | LLM endpoint (resolved address) | service, `endpoints` = redacted URLs, one per host | `service:endpoint:<host>` |
@@ -55,6 +55,7 @@ items would still share a ref, the second and later get `#2`, `#3`, ... in sorte
 |---|---|---|
 | `quin:kind` | agents, tools | `agent`, `tool` |
 | `quin:identity` | agents | `strong` (literal name in code), `weak` (no literal name) |
+| `quin:label` | weak agents with a label | display label, e.g. the literal `role=` of a CrewAI `Agent(...)`; never part of the bom-ref |
 | `quin:tool-type` | tools | `tool_definition`, `external_service`, `skill`, `mcp_tool` |
 | `quin:transport` | MCP servers | `stdio`, `http`, `sse`, `unknown` |
 | `quin:source-file` | MCP servers | file the server is configured in, or implemented in |

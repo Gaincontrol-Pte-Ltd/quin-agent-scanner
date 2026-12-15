@@ -34,7 +34,7 @@ Targets accepted by the scan command:
 Examples:
   quin-scanner scan ./my-project
   quin-scanner scan owner/repo --no-llm
-  quin-scanner scan https://github.com/owner/repo -o yaml -d reports/
+  quin-scanner scan https://github.com/owner/repo --format yaml -d reports/
   quin-scanner scan https://dev.azure.com/org/project/_git/repo --azure-token $AZURE_DEVOPS_TOKEN
   quin-scanner scan-batch targets.txt -d reports/
   quin-scanner scan-org my-org --skip-archived --skip-forks
@@ -71,8 +71,8 @@ Exit codes:
 
 Examples:
   quin-scanner scan ./my-project
-  quin-scanner scan owner/repo --no-llm -o yaml
-  quin-scanner scan ./my-project --no-llm -o json -f - | jq .agents
+  quin-scanner scan owner/repo --no-llm --format yaml
+  quin-scanner scan ./my-project --no-llm --format json -f - | jq .agents
   quin-scanner scan owner/repo --min-confidence 0.7 -d reports/
   quin-scanner scan ./my-agent --detect-zino --no-llm
   quin-scanner scan ./my-agent --skills-baseline skills-baseline.yaml
@@ -88,7 +88,7 @@ Arguments: `TARGET`
 | Option | Type | Default | Environment variable | Description |
 |---|---|---|---|---|
 | `--output`, `--format`, `-o` | `json` \| `yaml` \| `html` \| `sarif` \| `cyclonedx` | `html` |  | Output format |
-| `--output-file`, `-f` | text |  |  | Write output to a specific file ('-' for stdout) |
+| `--output-file`, `-f` | text |  |  | Write output to a specific file ('-' for stdout); without -o, the format follows the extension (.json, .yaml/.yml, .html/.htm, .sarif, .cdx.json) |
 | `--output-dir`, `-d` | text | `./report` |  | Write output to this directory (auto-names the file) |
 | `--llm-provider` | text |  |  | LLM provider for agent intent analysis (openai\|anthropic\|google\|ollama\|openai-compatible) |
 | `--llm-model` | text |  |  | Override the default model for the provider |
@@ -120,7 +120,7 @@ Exit codes:
 
 Examples:
   quin-scanner scan-batch targets.txt
-  quin-scanner scan-batch targets.txt -d reports/ -o yaml
+  quin-scanner scan-batch targets.txt -d reports/ --format yaml
   quin-scanner scan-batch targets.txt --no-llm
 ```
 
@@ -161,7 +161,7 @@ Exit codes:
 
 Examples:
   quin-scanner scan-org my-org --skip-archived --skip-forks
-  quin-scanner scan-org my-org -d reports/ -o yaml --no-llm
+  quin-scanner scan-org my-org -d reports/ --format yaml --no-llm
   quin-scanner scan-org my-username --github-token $GITHUB_TOKEN
 ```
 
@@ -251,7 +251,7 @@ Examples:
   quin-scanner skills scan ./my-skill
   quin-scanner skills scan downloaded-skill.zip --fail-on caution
   quin-scanner skills scan ./skills --baseline skills-baseline.yaml
-  quin-scanner skills scan https://github.com/owner/repo/tree/main/skills/pdf -o sarif -f skills.sarif
+  quin-scanner skills scan https://github.com/owner/repo/tree/main/skills/pdf --format sarif -f skills.sarif
 ```
 
 ```
@@ -263,7 +263,7 @@ Arguments: `TARGET`
 | Option | Type | Default | Environment variable | Description |
 |---|---|---|---|---|
 | `--output`, `--format`, `-o` | `terminal` \| `json` \| `sarif` | `terminal` |  | Output format |
-| `--output-file`, `-f` | text |  |  | Write output to a file instead of stdout |
+| `--output-file`, `-f` | text |  |  | Write output to a file instead of stdout; without -o, a .json or .sarif extension sets the format |
 | `--fail-on` | `caution` \| `high_risk` | `high_risk` |  | Exit 1 when any skill's verdict is at or above this level |
 | `--llm-provider` | text |  |  | Enable LLM review with this provider (openai\|anthropic\|google\|ollama\|openai-compatible) |
 | `--llm-model` | text |  |  | Override the default model for the provider |
