@@ -1,6 +1,6 @@
 # Report schema
 
-This describes the JSON and YAML reports (`quin-scanner scan -o json|yaml`, same structure), the JSON envelope of `skills scan -o json`, and the files around them. Stability rules are in [stability.md](../stability.md). The authoritative field-by-field reference is the JSON Schemas [`report-1.json`](report-1.json) and [`skills-scan-1.json`](skills-scan-1.json); this page explains the rules and conventions. Every report and envelope carries `schema_version` (`MAJOR.MINOR`, currently `1.1`). The 1.1 fields are optional in the schema, so a 1.0 report still validates against it.
+This describes the JSON and YAML reports (`quin-scanner scan --format json|yaml`, same structure), the JSON envelope of `skills scan --format json`, and the files around them. Stability rules are in [stability.md](../stability.md). The authoritative field-by-field reference is the JSON Schemas [`report-1.json`](report-1.json) and [`skills-scan-1.json`](skills-scan-1.json); this page explains the rules and conventions. Every report and envelope carries `schema_version` (`MAJOR.MINOR`, currently `1.1`). The 1.1 fields are optional in the schema, so a 1.0 report still validates against it.
 
 ## Compatibility rules
 
@@ -65,11 +65,11 @@ Within a major schema version:
 
 **Agent instance**: `id` (`<agent id>/<path>#<n>`), `file`, `line`, `scope`, `multiplicity` (`one` or `many`), `model` (redacted literal or a reference such as `env:MODEL`), `tools` (list of `name`, `tool_id` (string or null) and `resolved`). `tools_known` is false when the instance's tools are not statically known (for example `tools=get_tools()`), so an empty `tools` list means no information, not no tools. Only explicit `tools=[...]` lists are read, and the `tools` of a CrewAI `agents.yaml` entry for an instance that passes no `tools=` of its own.
 
-**Tool usage** (1.1 additions): `id` (`tool:<name>`, or `tool:<name>@<path>` when two files define the name) and `scope`.
+**Tool usage** (1.1 additions): `id` (`tool:<name>`, or `tool:<name>@<path>` when two files define the name), `scope`, and for an `mcp_tool` registered on an MCP server the repository implements, `server_id`: that server's `id` (absent when the tool is registered on several servers in its file).
 
 **Agent-tool relationship** (1.1 additions): `agent_id`, `instance_id`, `tool_id` (string or null).
 
-**MCP server**: `name`, `transport`, `source_file`. 1.1 additions: `source`, `config` for a server named in an MCP client config file (`.mcp.json`, `claude_desktop_config.json`, ...) and `code` for one the repository implements (`FastMCP(...)`, `MCPServer(...)` or the low-level `Server(...)` from the Python SDK, `new McpServer(...)` or `new Server(...)` from the TypeScript SDK). A `code` entry also has `line`, `scope`, `language`, `sdk` (the package the server class comes from) and `tools` (the names of the tools registered on it, each also a tool usage of type `mcp_tool` with its own ID and scope); its `name` is the literal name given to the constructor, else the nearest package name (`pyproject.toml` or `package.json`), else the directory name, and its `transport` is `unknown` (a server's transport is chosen when it is run, not where it is built). Entries without `source` come from a report older than 1.1 and are `config` entries.
+**MCP server**: `name`, `transport`, `source_file`. 1.1 additions: `source`, `config` for a server named in an MCP client config file (`.mcp.json`, `claude_desktop_config.json`, ...) and `code` for one the repository implements (`FastMCP(...)`, `MCPServer(...)` or the low-level `Server(...)` from the Python SDK, `new McpServer(...)` or `new Server(...)` from the TypeScript SDK). A `code` entry also has `line`, `scope`, `language`, `sdk` (the package the server class comes from) and `tools` (the names of the tools registered on it, each also a tool usage of type `mcp_tool` with its own ID and scope); its `name` is the literal name given to the constructor, else the nearest package name (`pyproject.toml` or `package.json`), else the directory name, and its `transport` is `stdio`, `sse` or `http` when the same file runs the server with a literal transport (Python `run(transport=...)`, `run()` (stdio), `run_stdio_async()`, a low-level server inside `stdio_server()`; TypeScript `server.connect(...)` with an SDK transport class), else `unknown`. Same-named `code` servers in one file (same scope, language and SDK) are one entry: `line` is the first constructor line, `lines` lists every line (only when there are several), `tools` is the union and `transport` is the one they agree on, else `unknown`. Every entry also has an `id`, with the scheme of agents and tools: `mcp:<name>` when no other entry has the name, `mcp:<name>@<source_file>` when several do, and `mcp:<name>@<source_file>#<n>` (from 1, by line) when several also share the file. IDs never contain line numbers otherwise. Entries without `source` come from a report older than 1.1 and are `config` entries.
 
 **LLM-inferred item**: `name`, `evidence`, `file`. These have no ID and are never part of the inventory, the BOM or divergence findings.
 
@@ -79,7 +79,7 @@ Flags: `name_collision` (another agent has the same name), `tool_divergence` (in
 
 The remaining record types (`agents`, `model_usages`, `mcp_servers`, `infra`, `vulnerabilities`, `llm_endpoints`, `agent_tool_relationships`, `file_hashes`, `governance`) are documented field by field in [`report-1.json`](report-1.json).
 
-## `skills scan -o json` envelope
+## `skills scan --format json` envelope
 
 `schema_version`, `target`, `scanned_at`, `skills` (list of skill assessments as above), `notes` (list of string), `coverage` (open map), and `metadata` (only when a baseline was used: `skills_baseline` with `file`, `suppressed_count`, `stale_count`).
 

@@ -8,7 +8,7 @@
 
 Exit codes: 0 all match, 1 something differs or a BOM is invalid, 2 infrastructure error (fetch or scan failed).
 The scan uses the public CLI (no LLM, no vulnerability lookup), so the corpus also exercises the CLI contract.
-Agents entries are also exported with -o cyclonedx and validated against the CycloneDX 1.6 schema.
+Agents entries are also exported with --format cyclonedx and validated against the CycloneDX 1.6 schema.
 """
 from __future__ import annotations
 

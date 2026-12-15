@@ -408,10 +408,10 @@ class TestServices:
     def test_mcp_server(self):
         bom = _valid(build_bom(_report(mcp_servers=[MCPServer(name="filesystem", transport="stdio", source_file=".mcp.json")])))
         assert bom["services"] == [{
-            "bom-ref": "service:mcp:filesystem", "name": "filesystem",
+            "bom-ref": "mcp:filesystem", "name": "filesystem",
             "properties": [{"name": "quin:source-file", "value": ".mcp.json"}, {"name": "quin:transport", "value": "stdio"}],
         }]
-        assert {"ref": "repo", "dependsOn": ["service:mcp:filesystem"]} in bom["dependencies"]
+        assert {"ref": "repo", "dependsOn": ["mcp:filesystem"]} in bom["dependencies"]
 
     def test_mcp_without_source_file(self):
         bom = _valid(build_bom(_report(mcp_servers=[MCPServer(name="fs")])))
@@ -422,7 +422,7 @@ class TestServices:
                    MCPServer(name="fs", transport="stdio", source_file="a/.mcp.json")]
         services = _valid(build_bom(_report(mcp_servers=servers)))["services"]
         assert [(s["bom-ref"], s["properties"][0]["value"]) for s in services] == [
-            ("service:mcp:fs", "a/.mcp.json"), ("service:mcp:fs#2", "b/.mcp.json"),
+            ("mcp:fs", "a/.mcp.json"), ("mcp:fs#2", "b/.mcp.json"),
         ]
 
     def test_implemented_mcp_server_carries_scope_sdk_and_tools(self):
@@ -439,7 +439,7 @@ class TestServices:
         servers = [MCPServer(name="s", source_file="t.ts", source="code", line=line, scope="test") for line in (30, 10)]
         services = _valid(build_bom(_report(mcp_servers=servers)))["services"]
         lines = [{p["name"]: p["value"] for p in s["properties"]}["quin:line"] for s in services]
-        assert [s["bom-ref"] for s in services] == ["service:mcp:s", "service:mcp:s#2"] and lines == ["10", "30"]
+        assert [s["bom-ref"] for s in services] == ["mcp:s", "mcp:s#2"] and lines == ["10", "30"]
 
     def test_endpoints_grouped_by_host(self):
         endpoints = [_endpoint(), _endpoint(url="https://llm.internal.example/v2"), _endpoint(),
@@ -460,7 +460,7 @@ class TestServices:
 
     def test_services_sorted_by_ref(self):
         bom = build_bom(_report(mcp_servers=[MCPServer(name="a")], llm_endpoints=[_endpoint()]))
-        assert [s["bom-ref"] for s in bom["services"]] == ["service:endpoint:llm.internal.example", "service:mcp:a"]
+        assert [s["bom-ref"] for s in bom["services"]] == ["mcp:a", "service:endpoint:llm.internal.example"]
 
 
 def _full_report() -> ScanReport:
@@ -570,7 +570,7 @@ class TestRobustness:
     def test_empty_tool_and_mcp_names_use_their_ref(self):
         bom = _valid(build_bom(_report(tool_usages=[_tool("tool:z", "")], mcp_servers=[MCPServer(name="")])))
         assert _component(bom, "tool:z")["name"] == "tool:z"
-        assert bom["services"][0]["name"] == "service:mcp:"
+        assert bom["services"][0]["name"] == "mcp:"
 
     def test_agent_depends_on_same_named_models_of_every_provider(self):
         agent = _agent(instances=[_instance("i#1", model="gpt-4o")])
