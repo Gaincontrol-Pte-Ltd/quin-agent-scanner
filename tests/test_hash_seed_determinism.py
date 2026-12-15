@@ -42,6 +42,12 @@ def repo(tmp_path):
             "shared = Agent(name='shared', instructions='Same.', tools=[search])\n",
             encoding="utf-8",
         )
+    # Unnamed CrewAI agents carry a display label (#118): it must not depend on the hash seed either.
+    (root / "agents" / "crew.py").write_text(
+        "from crewai import Agent\n"
+        + "".join(f"a{i} = Agent(role='Role {i}', backstory='B{i}.')\n" for i in range(6)),
+        encoding="utf-8",
+    )
     return root
 
 
@@ -60,5 +66,8 @@ def test_inventory_does_not_depend_on_the_hash_seed(tmp_path, repo):
     assert len({_inventory(r) for r in reports.values()}) == 1, "the inventory changes with PYTHONHASHSEED"
     shared = next(a for a in reports["1"]["agents"] if a["name"] == "shared")
     assert len(shared["instances"]) == 6
+    assert [a.get("label") for a in reports["1"]["agents"] if a["id"].startswith("agent:@agents/crew.py#")] == [
+        f"Role {i}" for i in range(6)
+    ]
     assert {t["id"] for t in reports["1"]["tool_usages"]} == {f"tool:search@agents/{n}.py" for n in
                                                              ("planner", "researcher", "writer", "critic", "editor", "router")}

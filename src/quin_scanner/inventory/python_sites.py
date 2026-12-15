@@ -26,6 +26,8 @@ _AGENT_FACTORIES: dict[str, tuple[str, ...]] = {
     "create_openai_functions_agent": ("langchain.agents",),
     "create_structured_chat_agent": ("langchain.agents",),
 }
+# The package CrewAI's ``Agent`` comes from: its literal ``role=`` is the agent's display label (#118).
+_CREWAI = ("crewai",)
 # Calls whose first string argument is a file the instructions are read from.
 _FILE_READERS = frozenset({"open", "Path", "read_text", "load_prompt"})
 
@@ -219,6 +221,17 @@ def _imported_factories(tree: ast.Module) -> tuple[dict[str, str], dict[str, str
     return factories, modules
 
 
+def _crewai_agent_names(tree: ast.Module) -> frozenset[str]:
+    """Local names bound to CrewAI's ``Agent`` class (``from crewai import Agent``, ``... as CrewAgent``)."""
+    return frozenset(
+        alias.asname or alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom) and node.module and not node.level and _within(node.module, _CREWAI)
+        for alias in node.names
+        if alias.name == "Agent"
+    )
+
+
 def _within(module: str, homes: tuple[str, ...]) -> bool:
     return any(module == home or module.startswith(home + ".") for home in homes)
 
@@ -252,11 +265,13 @@ class _Collector(ast.NodeVisitor):
     def __init__(
         self, path: str, classes: dict[str, int], functions: dict[str, int],
         factories: tuple[dict[str, str], dict[str, str]] = ({}, {}),
+        crewai_agents: frozenset[str] = frozenset(),
     ) -> None:
         self.path = path
         self.classes = classes
         self.functions = functions
         self.factories, self.modules = factories
+        self.crewai_agents = crewai_agents
         self.sites: list[AgentSite] = []
         self.functions_with_constructors: set[str] = set()
         self._loops = 0
@@ -345,8 +360,25 @@ class _Collector(ast.NodeVisitor):
         return AgentSite(
             role="both", kind="constructor", name=name, instructions=instructions,
             model_expr=model_of(node), tool_refs=tool_refs_of(node, missing=None if passes_config else ()),
-            tools_given=_passes_tools(node), **common,
+            tools_given=_passes_tools(node), label=self._crewai_role(node), **common,
         )
+
+    def _crewai_role(self, node: ast.Call) -> str | None:
+        """The literal ``role=`` of a call to CrewAI's ``Agent``, through the file's imports; else None. Display only."""
+        func = node.func
+        if isinstance(func, ast.Name):
+            is_crewai = func.id in self.crewai_agents
+        elif isinstance(func, ast.Attribute) and func.attr == "Agent":
+            base = _dotted(func.value)
+            head, _, rest = (base or "").partition(".")
+            module = self.modules.get(head)
+            full = f"{module}.{rest}" if module and rest else module
+            is_crewai = bool(full) and _within(full, _CREWAI)
+        else:
+            is_crewai = False
+        if not is_crewai:
+            return None
+        return next((string_constant(kw.value) for kw in node.keywords if kw.arg == "role"), None)
 
     def _factory(self, func: ast.expr) -> str | None:
         """The agent factory a call's callee refers to, through the file's imports, or None."""
@@ -396,7 +428,7 @@ def agent_sites(tree: ast.Module, path: str) -> list[AgentSite]:
 def _all_sites(tree: ast.Module, path: str) -> list[AgentSite]:
     classes = _agent_classes(tree)
     functions = _agent_functions(tree)
-    collector = _Collector(path, classes, functions, _imported_factories(tree))
+    collector = _Collector(path, classes, functions, _imported_factories(tree), _crewai_agent_names(tree))
     collector.visit(tree)
     sites = list(collector.sites)
     sites += [
