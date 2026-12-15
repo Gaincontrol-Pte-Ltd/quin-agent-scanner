@@ -62,6 +62,7 @@ def _site_key(site: AgentSite) -> tuple:
         site.instructions.kind, site.instructions.value,
         site.tool_refs is None, site.tool_refs or (), site.tools_given,
         site.model_expr or "", site.model_expr is None, site.in_loop, site.framework_hint,
+        site.label or "", site.label is None,
     )
 
 
@@ -357,6 +358,8 @@ def _build_agent(
         flags=sorted(group.flags | divergence_flags),
         provenance={"name": "static", "tools": "static", **({"risk_signals": "static"} if risk_signals else {})},
         instances=instances,
+        # Display only (#118): a weak agent shows the first label in its sorted instance order; strong agents have a name.
+        label=None if group.name else next((site.label for _, site, _ in built if site.label), None),
     )
     return agent, relationships
 
@@ -445,5 +448,6 @@ def fallback(agent_sites: Iterable[AgentSite], extra_tools: Iterable[ToolUsage] 
             name=site.name or "", agent_type="unknown", goal="", source_file=site.file_path,
             id=f"agent:@{site.file_path}#{per_file[site.file_path]}", identity="weak",
             scope=scope_of(site.file_path), provenance={"name": "static"},
+            label=None if site.name else site.label,
         ))
     return inventory
