@@ -88,7 +88,7 @@ Arguments: `TARGET`
 | Option | Type | Default | Environment variable | Description |
 |---|---|---|---|---|
 | `--output`, `--format`, `-o` | `json` \| `yaml` \| `html` \| `sarif` \| `cyclonedx` | `html` |  | Output format |
-| `--output-file`, `-f` | text |  |  | Write output to a specific file ('-' for stdout) |
+| `--output-file`, `-f` | text |  |  | Write output to a specific file ('-' for stdout); without -o, the format follows the extension (.json, .yaml/.yml, .html/.htm, .sarif, .cdx.json) |
 | `--output-dir`, `-d` | text | `./report` |  | Write output to this directory (auto-names the file) |
 | `--llm-provider` | text |  |  | LLM provider for agent intent analysis (openai\|anthropic\|google\|ollama\|openai-compatible) |
 | `--llm-model` | text |  |  | Override the default model for the provider |
@@ -263,7 +263,7 @@ Arguments: `TARGET`
 | Option | Type | Default | Environment variable | Description |
 |---|---|---|---|---|
 | `--output`, `--format`, `-o` | `terminal` \| `json` \| `sarif` | `terminal` |  | Output format |
-| `--output-file`, `-f` | text |  |  | Write output to a file instead of stdout |
+| `--output-file`, `-f` | text |  |  | Write output to a file instead of stdout; without -o, a .json or .sarif extension sets the format |
 | `--fail-on` | `caution` \| `high_risk` | `high_risk` |  | Exit 1 when any skill's verdict is at or above this level |
 | `--llm-provider` | text |  |  | Enable LLM review with this provider (openai\|anthropic\|google\|ollama\|openai-compatible) |
 | `--llm-model` | text |  |  | Override the default model for the provider |

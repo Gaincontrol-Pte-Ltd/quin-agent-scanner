@@ -216,6 +216,34 @@ def _warn_if_no_llm_key(cfg: ScannerConfig) -> None:
 _FORMAT_BY_SUFFIX = {".json": "json", ".yaml": "yaml", ".yml": "yaml", ".html": "html", ".htm": "html", ".sarif": "sarif"}
 
 
+def _format_from_extension(path: str) -> str | None:
+    """The report format a file name suggests, or None (checks `.cdx.json` before `.json`)."""
+    if path.lower().endswith(".cdx.json"):
+        return "cyclonedx"
+    return _FORMAT_BY_SUFFIX.get(Path(path).suffix.lower())
+
+
+def _resolve_output_format(ctx: click.Context, output: str, output_file: str | None) -> str:
+    """Infer the format from the -f extension when -o/--format was not given (#117).
+
+    An explicit -o always wins; if it contradicts a known extension, one line on stderr says so.
+    No -f, `-f -`, or an extension this command cannot write: *output* is returned unchanged.
+    """
+    if not output_file or output_file == STDOUT:
+        return output
+    choices = next(p for p in ctx.command.params if p.name == "output").type.choices
+    suggested = _format_from_extension(output_file)
+    if suggested not in choices:
+        return output
+    if ctx.get_parameter_source("output") == click.core.ParameterSource.DEFAULT:
+        return suggested
+    if suggested != output:
+        click.echo(
+            f"Note: writing {output} to {output_file} (-o {output}); the extension suggests {suggested}.", err=True
+        )
+    return output
+
+
 class _FormatChoice(click.Choice):
     """An output-format choice whose error points to the file option when it is given a file name.
 
@@ -240,7 +268,7 @@ class _FormatChoice(click.Choice):
         return Path(value).suffix.lower() in _FORMAT_BY_SUFFIX or "/" in value or "\\" in value
 
     def _hint(self, value: str) -> str:
-        fmt = "cyclonedx" if value.lower().endswith(".cdx.json") else _FORMAT_BY_SUFFIX.get(Path(value).suffix.lower())
+        fmt = _format_from_extension(value)
         format_part = f"-o {fmt} " if fmt in self.choices else ""
         if self.target_option == "-d":
             return f"these commands write one file per target into a folder: use {format_part}-d DIR"
@@ -291,7 +319,11 @@ def cli() -> None:
 @cli.command()
 @click.argument("target")
 @click.option("--output", "--format", "-o", default="html", type=_OUTPUT_CHOICES, show_default=True, help="Output format")
-@click.option("--output-file", "-f", default=None, help="Write output to a specific file ('-' for stdout)")
+@click.option(
+    "--output-file", "-f", default=None,
+    help="Write output to a specific file ('-' for stdout); without -o, the format follows the extension "
+    "(.json, .yaml/.yml, .html/.htm, .sarif, .cdx.json)",
+)
 @click.option("--output-dir", "-d", default="./report", show_default=True, help="Write output to this directory (auto-names the file)")
 @click.option(
     "--llm-provider", default=None,
@@ -363,6 +395,7 @@ def scan(
       quin-scanner scan ./my-agent --skills-baseline skills-baseline.yaml
       quin-scanner scan owner/repo --llm-provider anthropic --llm-model claude-sonnet-4-20250514
     """
+    output = _resolve_output_format(click.get_current_context(), output, output_file)
     if output_file and output_file != STDOUT:
         _prepare_output_file(output_file, exit_code=1)
     try:
@@ -793,7 +826,10 @@ def skills() -> None:
     "--output", "--format", "-o", default="terminal", type=_FormatChoice(["terminal", "json", "sarif"], target_option="-f"),
     show_default=True, help="Output format",
 )
-@click.option("--output-file", "-f", default=None, help="Write output to a file instead of stdout")
+@click.option(
+    "--output-file", "-f", default=None,
+    help="Write output to a file instead of stdout; without -o, a .json or .sarif extension sets the format",
+)
 @click.option(
     "--fail-on", default="high_risk", type=click.Choice(["caution", "high_risk"]), show_default=True,
     help="Exit 1 when any skill's verdict is at or above this level",
@@ -857,6 +893,7 @@ def skills_scan(
     from quin_scanner.scanners.skills.baseline import load_baseline
     from quin_scanner.scanners.skills.runner import open_skill_target, run_skill_scan
 
+    output = _resolve_output_format(click.get_current_context(), output, output_file)
     if output_file and output_file != STDOUT:
         _prepare_output_file(output_file, exit_code=2)
     try:
