@@ -41,6 +41,8 @@ class AgentSite:
     tools_given: bool = False                  # a tools keyword/key was present (literal or not)
     in_loop: bool = False                      # inside a for/while/comprehension (Python only)
     framework_hint: str = ""
+    # Display only (#118): the literal ``role=`` of a CrewAI ``Agent(...)``. Never part of identity, IDs or grouping.
+    label: str | None = None
 
 
 @dataclass(frozen=True)
@@ -67,8 +69,8 @@ def clean_name(name: str | None) -> str | None:
 
 
 def clean_site(site: AgentSite) -> AgentSite:
-    """The one place a site is made presentable: names normalised (:func:`clean_name`, also for tool refs; empty
-    refs are dropped) and credentials removed from every user-content string (a literal's hash is not user content).
+    """The one place a site is made presentable: names normalised (:func:`clean_name`, also for tool refs and the
+    label; empty refs are dropped) and credentials removed from every user-content string (a literal's hash is not user content).
     """
     instructions = site.instructions
     if instructions.kind in ("file", "var", "config"):
@@ -82,4 +84,5 @@ def clean_site(site: AgentSite) -> AgentSite:
         instructions=instructions,
         model_expr=redact_secrets(site.model_expr) if site.model_expr else site.model_expr,
         tool_refs=tool_refs,
+        label=clean_name(site.label),
     )
