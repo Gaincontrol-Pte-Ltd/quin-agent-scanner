@@ -198,7 +198,7 @@ def discover_implemented_mcp_servers(
     servers: list[MCPServer] = []
     for site in sites:
         servers.append(MCPServer(
-            name=site.name or _fallback_name(accessor, files, site), transport="unknown", source_file=site.file_path,
+            name=site.name or _fallback_name(accessor, files, site), transport=site.transport, source_file=site.file_path,
             source="code", line=site.line, scope=scope_of(site.file_path), language=site.language, sdk=site.sdk,
             tools=sorted({t.name for t in site.tools} | linked.get(id(site), set())),
         ))
