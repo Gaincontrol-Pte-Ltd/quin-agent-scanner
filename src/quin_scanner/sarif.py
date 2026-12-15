@@ -180,7 +180,7 @@ def to_sarif(report: ScanReport) -> str:
     ]
     for agent in report.agents:
         indicators.extend(
-            (indicator, agent.name)
+            (indicator, agent.display_name)
             for indicator in agent.risk_signals
             if not any(ref.scanner == "VulnChecker" for ref in indicator.evidence_refs)
         )
