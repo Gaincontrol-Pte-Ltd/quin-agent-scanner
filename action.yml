@@ -124,6 +124,7 @@ runs:
           args+=(--skills-baseline "$SKILLS_BASELINE")
         fi
         sarif="$OUT_DIR/quin-scan.sarif"
+        # `-o`, not `--format`: the `version` input can install any 1.x scanner, and `--format` exists only from 1.1.
         quin-scanner scan "$TARGET" -o sarif -f "$sarif" "${args[@]}"
         echo "sarif-path=$sarif" >> "$GITHUB_OUTPUT"
         if [ "$OUTPUT_REPORT" = "true" ]; then

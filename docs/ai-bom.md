@@ -1,8 +1,8 @@
 # AI-BOM (CycloneDX)
 
-`-o cyclonedx` writes the AI parts of a repository as a [CycloneDX 1.6](https://cyclonedx.org/docs/1.6/json/) JSON BOM:
+`--format cyclonedx` writes the AI parts of a repository as a [CycloneDX 1.6](https://cyclonedx.org/docs/1.6/json/) JSON BOM:
 
-    quin-scanner scan ./my-agent-app -o cyclonedx -f ai-bom.cdx.json
+    quin-scanner scan ./my-agent-app --format cyclonedx -f ai-bom.cdx.json
 
 It works on `scan`, `scan-batch` and `scan-org` (one BOM per repository, named `<repo>_<timestamp>.cdx.json`).
 

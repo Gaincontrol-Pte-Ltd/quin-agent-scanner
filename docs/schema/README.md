@@ -1,6 +1,6 @@
 # Report schema
 
-This describes the JSON and YAML reports (`quin-scanner scan -o json|yaml`, same structure), the JSON envelope of `skills scan -o json`, and the files around them. Stability rules are in [stability.md](../stability.md). The authoritative field-by-field reference is the JSON Schemas [`report-1.json`](report-1.json) and [`skills-scan-1.json`](skills-scan-1.json); this page explains the rules and conventions. Every report and envelope carries `schema_version` (`MAJOR.MINOR`, currently `1.1`). The 1.1 fields are optional in the schema, so a 1.0 report still validates against it.
+This describes the JSON and YAML reports (`quin-scanner scan --format json|yaml`, same structure), the JSON envelope of `skills scan --format json`, and the files around them. Stability rules are in [stability.md](../stability.md). The authoritative field-by-field reference is the JSON Schemas [`report-1.json`](report-1.json) and [`skills-scan-1.json`](skills-scan-1.json); this page explains the rules and conventions. Every report and envelope carries `schema_version` (`MAJOR.MINOR`, currently `1.1`). The 1.1 fields are optional in the schema, so a 1.0 report still validates against it.
 
 ## Compatibility rules
 
@@ -79,7 +79,7 @@ Flags: `name_collision` (another agent has the same name), `tool_divergence` (in
 
 The remaining record types (`agents`, `model_usages`, `mcp_servers`, `infra`, `vulnerabilities`, `llm_endpoints`, `agent_tool_relationships`, `file_hashes`, `governance`) are documented field by field in [`report-1.json`](report-1.json).
 
-## `skills scan -o json` envelope
+## `skills scan --format json` envelope
 
 `schema_version`, `target`, `scanned_at`, `skills` (list of skill assessments as above), `notes` (list of string), `coverage` (open map), and `metadata` (only when a baseline was used: `skills_baseline` with `file`, `suppressed_count`, `stale_count`).
 

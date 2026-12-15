@@ -180,8 +180,8 @@ quin-scanner skills scan ~/Downloads/pdf-skill.zip
 quin-scanner skills scan https://github.com/owner/repo/tree/main/skills/pdf --fail-on caution
 
 # JSON or SARIF output
-quin-scanner skills scan ./my-skill -o json -f skills.json
-quin-scanner skills scan ./my-skill -o sarif -f skills.sarif
+quin-scanner skills scan ./my-skill --format json -f skills.json
+quin-scanner skills scan ./my-skill --format sarif -f skills.sarif
 ```
 
 Exit codes: `0` when every skill is below `--fail-on` (default `high_risk`), `1` when at least one skill is at or above it, `2` on an error (bad target, unreadable or unsafe zip, missing or malformed baseline).
@@ -216,7 +216,7 @@ Common `scan` options:
 
 | Option | Meaning |
 |---|---|
-| `-o json\|yaml\|html\|sarif\|cyclonedx` (or `--format`), `-f FILE`, `-d DIR` | Output format, file (`-f -` for stdout), or output directory. `-o` is the format and `-f` the file; without `-o`, the format follows the `-f` extension (`.json`, `.yaml`/`.yml`, `.html`/`.htm`, `.sarif`, `.cdx.json`). `cyclonedx` writes a CycloneDX 1.6 AI-BOM ([docs/ai-bom.md](docs/ai-bom.md)). |
+| `--format json\|yaml\|html\|sarif\|cyclonedx` (or `-o`), `-f FILE`, `-d DIR` | Output format, file (`-f -` for stdout), or output directory. `--format` (`-o`) is the format and `-f` the file; without `--format`, the format follows the `-f` extension (`.json`, `.yaml`/`.yml`, `.html`/`.htm`, `.sarif`, `.cdx.json`). `cyclonedx` writes a CycloneDX 1.6 AI-BOM ([docs/ai-bom.md](docs/ai-bom.md)). |
 | `--no-llm` | Static analysis only; no LLM provider or API key. |
 | `--llm-provider`, `--llm-model`, `--llm-api-key`, `--openai-compatible-url`, `-c/--config` | Choose and configure the LLM provider. |
 | `--no-vuln-check`, `--vuln-search-provider` | Skip or configure vulnerability lookups. |
@@ -224,7 +224,7 @@ Common `scan` options:
 | `--skills-baseline FILE` | Suppress skill findings accepted in a baseline file. |
 | `--min-confidence`, `--branch`, `--github-token`, `--azure-token` | Filter artifacts, pick a branch, or authenticate. |
 
-`quin-scanner skills scan` options: `-o terminal|json|sarif`, `-f FILE` (without `-o`, a `.json` or `.sarif` extension sets the format), `--fail-on caution|high_risk`, `--baseline FILE`, `--no-vuln-check`, the LLM options above, `--branch`, and the token options. Exit codes: `0` when no skill reaches `--fail-on` (default `high_risk`), `1` when at least one does, `2` on an error.
+`quin-scanner skills scan` options: `--format terminal|json|sarif`, `-f FILE` (without `--format`, a `.json` or `.sarif` extension sets the format), `--fail-on caution|high_risk`, `--baseline FILE`, `--no-vuln-check`, the LLM options above, `--branch`, and the token options. Exit codes: `0` when no skill reaches `--fail-on` (default `high_risk`), `1` when at least one does, `2` on an error.
 
 The complete list of commands, options, defaults and exit codes is in the [command-line reference](docs/cli.md); `quin-scanner <command> --help` prints the same in the terminal.
 
