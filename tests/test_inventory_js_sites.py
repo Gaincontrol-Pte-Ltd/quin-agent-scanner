@@ -175,3 +175,76 @@ def test_code_view_blanks_only_comments_and_strings():
     view = code_view(text)
     assert len(view) == len(text)
     assert view.split() == ["f({a:", "})", "g[1]"]
+
+
+# ── Regex literals (#119) ────────────────────────────────────────────────────
+
+
+def _names(source: str) -> list[str | None]:
+    return [site.name for site in agent_sites(source, "r.ts")]
+
+
+def test_a_quote_inside_a_regex_does_not_open_a_string():
+    source = (
+        'const unquote = s => s.replace(/\'/g, "");\n'
+        'const agent = new Agent({ name: "planner", tools: [search] });\n'
+    )
+    (site,) = agent_sites(source, "r.ts")
+    assert (site.name, site.tool_refs) == ("planner", ("search",))
+
+
+def test_division_is_not_a_regex():
+    assert _names('const r = a / b / c;\nconst x = new Agent({ name: "after" });\n') == ["after"]
+
+
+def test_a_slash_inside_a_character_class_does_not_close_the_regex():
+    # Closing at the ``/`` inside the class would leave the backtick to open a template swallowing the rest.
+    assert _names('const re = /[/]/, b = /[/]`/;\nnew Agent({ name: "cls" });\n') == ["cls"]
+
+
+def test_an_escaped_slash_does_not_close_the_regex():
+    assert _names('const re = /\\//g, b = /\\/`/;\nnew Agent({ name: "esc" });\n') == ["esc"]
+
+
+def test_a_string_after_division_is_still_skipped():
+    assert _names("x = y / 2; const s = \"new Agent({name: 'fake'})\";\n") == []
+
+
+def test_a_regex_right_before_a_template_literal():
+    source = 'const m = s.match(/`/) ? `new Agent({ name: "ghost" })` : "";\nnew Agent({ name: "real" });\n'
+    assert _names(source) == ["real"]
+
+
+def test_a_regex_after_return():
+    source = 'function q(s) { return /"/.test(s); }\nconst a = new Agent({ name: "ret" });\n'
+    assert _names(source) == ["ret"]
+
+
+def test_braces_in_a_regex_do_not_end_the_agent_object():
+    source = (
+        "const a = new Agent({\n"
+        '  name: "braces",\n'
+        '  parse: (s) => s.replace(/}/g, "").replace(/\\{/g, ""),\n'
+        "  tools: [x],\n"
+        "});\n"
+    )
+    (site,) = agent_sites(source, "r.ts")
+    assert (site.name, site.tool_refs) == ("braces", ("x",))
+
+
+def test_an_unterminated_slash_is_division_and_cannot_swallow_the_next_line():
+    source = 'const half = (total) / 2, ratio = (a, /b;\nconst real = new Agent({ name: "next" });\n'
+    assert _names(source) == ["next"]
+
+
+def test_a_slash_as_the_last_character_is_not_an_error():
+    assert _names('const a = new Agent({ name: "x" });\nconst r = a /') == ["x"]
+
+
+def test_code_view_blanks_regex_literals_but_not_division():
+    from quin_scanner.inventory.js_sites import code_view
+
+    text = 'a = b / c; d = /x"y/gi; e = f(/[/]/, g) / h'
+    view = code_view(text)
+    assert len(view) == len(text)
+    assert view.split() == ["a", "=", "b", "/", "c;", "d", "=", ";", "e", "=", "f(", ",", "g)", "/", "h"]
