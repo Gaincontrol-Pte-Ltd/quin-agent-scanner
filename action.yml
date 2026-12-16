@@ -1,5 +1,5 @@
 name: 'Quin Agent Scanner'
-description: 'Scan this repository for AI agents, Agent Skills, risks, and vulnerabilities; upload results as SARIF to GitHub code scanning.'
+description: 'Find AI agents, Agent Skills, MCP servers and their risks in your repo, and upload the findings to GitHub code scanning.'
 author: 'Gaincontrol'
 branding:
   icon: 'shield'

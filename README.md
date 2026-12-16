@@ -47,7 +47,7 @@ Quin maps the AI and agent components present in a repository, preserves the evi
 | **Scan coverage** | Files discovered, indexed, excluded as vendor/generated, read successfully or unsuccessfully, and scanners enabled, completed, or returning findings. |
 | **Risk and vulnerability analysis** | Optional two-pass LLM system classification and agent synthesis, taxonomy-grounded risk signals with evidence references, and OSV.dev checks for detected framework versions. Optional web search can supplement vulnerability lookup. |
 | **Zino governance detection** | Optional detection of Zino SDK usage, including whether it is actively used, declared only, or absent from an AI application. Enable with `--detect-zino`. |
-| **Reports and CI** | HTML, JSON, YAML, and SARIF reports. The HTML report includes inventory, coverage, relationships, agents, models, tools/MCP (with per-skill risk cards), infrastructure, artifacts, and raw data. The GitHub Action can publish SARIF findings, including high and critical skill findings, as code-scanning annotations. |
+| **Reports and CI** | HTML, JSON, YAML, and SARIF reports, and a CycloneDX 1.6 AI-BOM (`--format cyclonedx`, see [AI-BOM](docs/ai-bom.md)). Each recommended control lists the EU AI Act, ISO/IEC 42001 and NIST AI RMF clauses it is relevant to (informative, not a compliance assessment). The HTML report includes inventory, coverage, relationships, agents, models, tools/MCP (with per-skill risk cards), infrastructure, artifacts, and raw data. The GitHub Action can publish SARIF findings, including high and critical skill findings, as code-scanning annotations. |
 | **Static-only operation** | Use `--no-llm` to run repository discovery without an LLM provider or API key. Use `--no-vuln-check` to skip external vulnerability lookups. |
 
 Quin’s detections are evidence for review, not proof that an application is safe or unsafe. Agent-to-tool links come from explicit `tools=[...]` lists in source code and the `tools` of CrewAI `agents.yaml` entries; tools attached through MCP servers, toolkits or variables are not linked yet.
@@ -55,6 +55,19 @@ Quin’s detections are evidence for review, not proof that an application is sa
 ---
 
 ## Quick Start
+
+**In GitHub Actions** (no API key needed; findings appear in the Security tab):
+
+```yaml
+permissions:
+  contents: read
+  security-events: write
+steps:
+  - uses: actions/checkout@v7
+  - uses: Gaincontrol-Pte-Ltd/quin-agent-scanner@v1
+```
+
+See [GitHub Action](#github-action) for inputs, outputs and failing the job on risky skills. To run Quin locally:
 
 ### 1. Install
 

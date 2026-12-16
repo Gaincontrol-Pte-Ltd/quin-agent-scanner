@@ -9,6 +9,12 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **The GitHub Action can be listed on the GitHub Marketplace.** Its `description` in `action.yml` is now under the Marketplace's 125-character limit (it was 126). The README opens its Quick Start with the Action, which the Marketplace page shows, and its feature table now lists the CycloneDX AI-BOM and the regulatory references added in 1.1.0. Inputs, outputs and behaviour are unchanged.
+- Documentation and the `action.yml` help text use 1.1.0 in their version examples instead of 0.1 betas and 1.0.0, and the workflow snippets use the same action versions as this repository's workflows (#137).
+- CI runs the macOS tests on Python 3.13 only, because GitHub's hosted macOS runners were often short of capacity; Linux and Windows still run Python 3.11, 3.12 and 3.13 (#136). Nothing changes for users.
+
 ## [1.1.0] — 2026-12-16
 
 **First minor release of 1.x, with report schema 1.1.** Every schema change is additive, so 1.0 reports still validate and 1.0 consumers keep working; exit codes, rule IDs, config, baseline and Action interfaces are unchanged, and the CLI only gains options (`--format`, `-o cyclonedx`); its one behaviour change, the format following the `-f` extension, only affects runs whose file name did not match its content. The highlights: the agent and tool inventory now comes from static evidence, with stable IDs and every place each agent is created (the LLM only enriches it); `--format cyclonedx` writes a CycloneDX 1.6 AI-BOM; each control carries an informative crosswalk to the EU AI Act, ISO/IEC 42001 and the NIST AI RMF; MCP servers implemented in the repository are listed with their tools, transport and IDs; `owner/repo` scans download one archive and the code-pattern scan skips rules that cannot match, so both are much faster; and `--format` is a long alias for `-o`. **Results move a lot for some repositories** (no more caps; test and example code included and tagged by `scope`): see *Detection changes* before comparing reports with 1.0.x.
