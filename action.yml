@@ -43,7 +43,7 @@ inputs:
     required: false
     default: 'false'
   version:
-    description: 'Which quin-scanner to install. Empty (default) installs the scanner from this action''s own checkout, so the tag you pin (for example @v0.1.0b5) selects the scanner version. A bare version such as 0.1.0b5, or a pip specifier such as ">=1,<2", installs that from PyPI instead.'
+    description: 'Which quin-scanner to install. Empty (default) installs the scanner from this action''s own checkout, so the tag you pin (for example @v1.1.0) selects the scanner version. A bare version such as 1.1.0, or a pip specifier such as ">=1,<2", installs that from PyPI instead.'
     required: false
     default: ''
   python-version:
@@ -89,7 +89,7 @@ runs:
             python -m pip install --quiet --pre "quin-scanner$INPUT_VERSION"
             ;;
           *)
-            echo "::error::Invalid 'version' input: $INPUT_VERSION (use a version such as 0.1.0b5, or a specifier such as '>=1,<2')"
+            echo "::error::Invalid 'version' input: $INPUT_VERSION (use a version such as 1.1.0, or a specifier such as '>=1,<2')"
             exit 1
             ;;
         esac

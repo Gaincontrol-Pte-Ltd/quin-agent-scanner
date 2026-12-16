@@ -120,7 +120,7 @@ Inputs and outputs are part of the contract; new inputs are always optional with
 | `version` | The quin-scanner version that was run. |
 <!-- action-outputs:end -->
 
-**Versions and tags.** By default the action installs the scanner from the tag you pin, so `@v1.0.0` runs exactly 1.0.0. The major tag `v1` follows stable 1.x releases and `beta` follows pre-releases. Pin an exact tag for reproducible builds.
+**Versions and tags.** By default the action installs the scanner from the tag you pin, so `@v1.1.0` runs exactly 1.1.0. The major tag `v1` follows stable 1.x releases and `beta` follows pre-releases. Pin an exact tag for reproducible builds.
 
 ## Supported platforms and Python versions
 

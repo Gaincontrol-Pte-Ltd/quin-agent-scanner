@@ -250,11 +250,11 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: Gaincontrol-Pte-Ltd/quin-agent-scanner@v1
 ```
 
-**Versions and tags.** The action installs the scanner from the tag you pin: `@v1` follows stable 1.x releases, `@v1.0.0` runs exactly 1.0.0, and `@beta` follows the latest pre-release. Pin an exact tag for reproducible builds. Set the `version` input to install a specific release or range from PyPI instead.
+**Versions and tags.** The action installs the scanner from the tag you pin: `@v1` follows stable 1.x releases, `@v1.1.0` runs exactly 1.1.0, and `@beta` follows the latest pre-release. Pin an exact tag for reproducible builds. Set the `version` input to install a specific release or range from PyPI instead.
 
 By default this runs in `--no-llm` mode — static findings plus CVE vulnerability checks (via OSV.dev), no API key required. For richer agent/risk analysis, pass an LLM API key:
 
@@ -288,7 +288,7 @@ Gate a pull request on risky skills and keep a JSON report:
 | `fail-on` | `'none'` | Fail the job when any skill, MCP tool definition or instruction file is at or above this verdict: `none`, `caution` or `high_risk`. Checked after the SARIF upload. |
 | `upload-sarif` | `'true'` | Upload the SARIF file to code scanning (needs `security-events: write`). |
 | `output-report` | `'false'` | Also write the full JSON report and expose it as `report-path`. Runs a second scan. |
-| `version` | `''` | Empty installs the scanner from the action's own checkout (the pinned tag selects the version); a bare version such as `0.1.0b5` or a pip specifier installs from PyPI. |
+| `version` | `''` | Empty installs the scanner from the action's own checkout (the pinned tag selects the version); a bare version such as `1.1.0` or a pip specifier installs from PyPI. |
 | `python-version` | `'3.11'` | Python version used to run the scanner. |
 
 **Outputs:**

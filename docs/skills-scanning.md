@@ -95,8 +95,8 @@ jobs:
       contents: read
       security-events: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - run: pip install quin-scanner
@@ -105,7 +105,7 @@ jobs:
           --baseline skills-baseline.yaml
           --fail-on caution --format sarif -f skills.sarif
       - if: always()
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: skills.sarif
 ```
