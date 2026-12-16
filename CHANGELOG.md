@@ -9,6 +9,10 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.1.1] — 2026-12-16
+
+**Patch release so the GitHub Action can be listed on the GitHub Marketplace.** The report schema (`schema_version` 1.1), CLI, exit codes, rule IDs, config, baseline and Action inputs and outputs are unchanged from `1.1.0`, and scan results are identical. The Action's `description` now fits the Marketplace limit, and the README and version examples are brought up to date.
+
 ### Changed
 
 - **The GitHub Action can be listed on the GitHub Marketplace.** Its `description` in `action.yml` is now under the Marketplace's 125-character limit (it was 126). The README opens its Quick Start with the Action, which the Marketplace page shows, and its feature table now lists the CycloneDX AI-BOM and the regulatory references added in 1.1.0. Inputs, outputs and behaviour are unchanged.
@@ -440,7 +444,8 @@ This changelog was not split per beta, so the sections below also list changes f
 
 ---
 
-[Unreleased]: https://github.com/Gaincontrol-Pte-Ltd/quin-agent-scanner/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/Gaincontrol-Pte-Ltd/quin-agent-scanner/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/Gaincontrol-Pte-Ltd/quin-agent-scanner/releases/tag/v1.1.1
 [1.1.0]: https://github.com/Gaincontrol-Pte-Ltd/quin-agent-scanner/releases/tag/v1.1.0
 [1.0.1]: https://github.com/Gaincontrol-Pte-Ltd/quin-agent-scanner/releases/tag/v1.0.1
 [1.0.0]: https://github.com/Gaincontrol-Pte-Ltd/quin-agent-scanner/releases/tag/v1.0.0
