@@ -9,6 +9,10 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The README has a GitHub Marketplace badge that links to the Action's listing.
+
 ## [1.1.1] — 2026-12-16
 
 **Patch release so the GitHub Action can be listed on the GitHub Marketplace.** The report schema (`schema_version` 1.1), CLI, exit codes, rule IDs, config, baseline and Action inputs and outputs are unchanged from `1.1.0`, and scan results are identical. The Action's `description` now fits the Marketplace limit, and the README and version examples are brought up to date.
