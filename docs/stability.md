@@ -124,7 +124,7 @@ Inputs and outputs are part of the contract; new inputs are always optional with
 
 ## Supported platforms and Python versions
 
-CI runs the full test suite on **Linux, macOS and Windows**, each on Python 3.11, 3.12 and 3.13, and runs the GitHub Action on all three operating systems. Known limits: authenticated `git clone` of private repositories (the `GIT_ASKPASS` helper) is not exercised by CI on Windows, and on Windows paths longer than 260 characters need long-path support enabled in the operating system. Dropping a platform or Python version is announced one minor release ahead.
+CI runs the full test suite on **Linux and Windows** with Python 3.11, 3.12 and 3.13 and on **macOS** with Python 3.13 (GitHub's hosted macOS runners are short of capacity), and runs the GitHub Action on all three operating systems. Known limits: authenticated `git clone` of private repositories (the `GIT_ASKPASS` helper) is not exercised by CI on Windows, and on Windows paths longer than 260 characters need long-path support enabled in the operating system. Dropping a platform or Python version is announced one minor release ahead.
 
 ## Dependencies
 
