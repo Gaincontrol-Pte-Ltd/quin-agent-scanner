@@ -161,6 +161,7 @@ Features are grouped into numbered drops.
 | Drop | Theme | Status |
 |---|---|---|
 | v1.0.0 | Scan Any Repo for AI | ✅ Stable (1.0.0) |
+| v1.1.0 | Inventory you can trust: static agent inventory, AI-BOM, regulatory crosswalk | ✅ Stable (1.1.0) |
 | v0.2.0 | Understand the Risk | Planned |
 | v0.3.0 | Prove Compliance | Planned |
 | v0.4.0 | Automate in CI | Planned |
