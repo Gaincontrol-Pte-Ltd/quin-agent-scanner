@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import PurePosixPath
+from typing import Any
 
 from quin_scanner.file_index import FileIndex
 from quin_scanner.inventory.evidence import ToolSite
@@ -25,13 +27,55 @@ _MCP_CONFIG_GLOBS = [
     "**/.vscode/mcp.json",
 ]
 
-# Known high-risk MCP tool name patterns (internet, file, code execution)
-_HIGH_RISK_TOOL_PATTERNS = {
-    "internet_access": ["fetch", "browse", "web", "http", "search", "crawl", "scrape", "request"],
-    "file_write": ["filesystem", "file", "write", "disk", "storage", "edit", "create"],
-    "code_execution": ["bash", "shell", "exec", "run", "terminal", "python", "node", "eval", "repl"],
-    "credential_access": ["vault", "secret", "credential", "password", "keychain", "1password", "bitwarden"],
+# Capability signals read from a server's name and its tool names (#120). Each identifier (the server name, or one tool
+# name) is split into lowercase words (snake_case, kebab-case, camelCase, dots), and a signal fires when the identifier
+# has one of its ``words``, or a word from both sides of one of its ``pairs`` (an action and what it acts on).
+# Whole words, not substrings: substrings matched "node" in open_nodes, "file" in profile and "run" in run_agent.
+_CAPABILITY_RULES: dict[str, dict[str, Any]] = {
+    "internet_access": {
+        "words": {"fetch", "http", "https", "browse", "browser", "browsing", "crawl", "crawler",
+                  "scrape", "scraper", "download", "webpage", "website", "curl", "wget", "puppeteer", "playwright",
+                  "selenium", "websearch", "webfetch"},
+        "pairs": [({"web", "internet", "online"}, {"search", "page", "pages", "request", "content", "access"}),
+                  ({"navigate", "open", "visit", "get", "read", "load"}, {"page", "url", "urls", "site", "tab"})],
+    },
+    "file_write": {
+        "words": {"filesystem", "mkdir", "rmdir"},
+        "pairs": [({"write", "edit", "delete", "remove", "move", "rename", "create", "append", "save", "upload",
+                    "overwrite", "patch", "copy"}, {"file", "files", "directory", "directories", "dir", "folder", "path"})],
+    },
+    "code_execution": {
+        "words": {"exec", "eval", "shell", "bash", "zsh", "powershell", "terminal", "repl", "subprocess", "interpreter"},
+        "pairs": [({"run", "execute", "exec"}, {"command", "commands", "cmd", "code", "script", "scripts", "python",
+                                                "javascript", "js", "process", "program", "notebook", "cell"})],
+    },
+    "credential_access": {
+        "words": {"vault", "keychain", "keyring", "credential", "credentials", "password", "passwords", "1password",
+                  "bitwarden", "lastpass", "secrets"},
+        "pairs": [({"secret"}, {"manager", "store", "value", "key", "keys"}),
+                  ({"api", "access", "private", "ssh"}, {"key", "keys", "token", "tokens"})],
+    },
 }
+
+
+def _words(identifier: str) -> set[str]:
+    """The lowercase words of a name: ``editFile`` / ``edit-file`` / ``edit_file`` → {edit, file}."""
+    spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", identifier)
+    return {w for w in re.split(r"[^A-Za-z0-9]+", spaced.lower()) if w}
+
+
+def classify_mcp_capabilities(server_name: str, tools: list[str]) -> dict[str, list[str]]:
+    """The capability signals of an MCP server, each with the identifiers (server name or tool names) that raised it,
+    in rule order. A signal raised only by the server name lists the name."""
+    found: dict[str, list[str]] = {}
+    for identifier in [server_name, *tools]:
+        words = _words(identifier)
+        for signal, rule in _CAPABILITY_RULES.items():
+            if words & rule["words"] or any(words & a and words & b for a, b in rule["pairs"]):
+                hits = found.setdefault(signal, [])
+                if identifier not in hits:
+                    hits.append(identifier)
+    return {signal: found[signal] for signal in _CAPABILITY_RULES if signal in found}
 
 
 def infer_transport(server_cfg: dict) -> str:
@@ -231,14 +275,27 @@ def _group_servers(
     return servers, server_of
 
 
-def _classify_server_risk(server_name: str, tools: list[str]) -> list[str]:
-    """Return list of risk signal types based on server name and tool names."""
-    combined = (server_name + " " + " ".join(tools)).lower()
-    risks = []
-    for signal_type, keywords in _HIGH_RISK_TOOL_PATTERNS.items():
-        if any(kw in combined for kw in keywords):
-            risks.append(signal_type)
-    return risks
+def implemented_mcp_risk_findings(servers: list[MCPServer]) -> list[ScanFinding]:
+    """One ``mcp_risk`` finding per capability signal of each MCP server the repository implements (``source: code``),
+    at the server's constructor line. The text names the scope (production, test or example) and the tools that raised
+    the signal, so a test server's findings can be told apart and checked."""
+    findings: list[ScanFinding] = []
+    for server in servers:
+        if server.source != "code":
+            continue
+        for signal, hits in classify_mcp_capabilities(server.name, server.tools).items():
+            shown = ", ".join(hits[:5]) + (f" and {len(hits) - 5} more" if len(hits) > 5 else "")
+            findings.append(ScanFinding(
+                scanner_name="MCPScanner",
+                category="mcp_risk",
+                file_path=server.source_file,
+                line_number=server.line,
+                match_text=(f"Implemented MCP server '{server.name}' ({server.scope or 'production'}) has "
+                            f"{signal.replace('_', ' ')} capability: {shown}")[:300],
+                capability_tag="tool-use",
+                confidence=0.85,
+            ))
+    return findings
 
 
 class MCPScanner(BaseScanner):
@@ -275,8 +332,10 @@ class MCPScanner(BaseScanner):
             tools = server_cfg.get("tools", []) or []
             if isinstance(tools, dict):
                 tools = list(tools.keys())
+            if not isinstance(tools, list):
+                tools = []
 
-            risk_signals = _classify_server_risk(server_name, tools)
+            risk_signals = classify_mcp_capabilities(str(server_name), [str(t) for t in tools])
             capability_tag = "tool-use"
 
             # Build match text summary

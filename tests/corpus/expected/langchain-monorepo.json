@@ -456,7 +456,7 @@
     "test_agent",
     "weather_agent"
   ],
-  "artifacts": 1935,
+  "artifacts": 1937,
   "capability_tags": [
     "agent-instructions",
     "agent-skills",
