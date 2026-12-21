@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quin Agent Scanner: example reports</title>
+<meta name="description" content="Example Quin Agent Scanner reports from scanning the public example repositories of popular AI agent frameworks.">
+<style>
+  :root { color-scheme: light dark; --fg: #1f2328; --muted: #59636e; --border: #d1d9e0; --bg: #ffffff; --alt: #f6f8fa; --link: #0969da; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --bg: #0d1117; --alt: #151b23; --link: #4493f8; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 48px 20px 64px; }
+  h1 { font-size: 1.9rem; line-height: 1.25; margin: 0 0 16px; }
+  h2 { font-size: 1.2rem; margin: 40px 0 12px; }
+  p { margin: 0 0 14px; }
+  a { color: var(--link); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font: 0.9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--alt); border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px; }
+  .cmd { display: block; padding: 12px 14px; overflow-x: auto; white-space: nowrap; }
+  dl { margin: 0 0 14px; }
+  dt { font-weight: 600; }
+  dd { margin: 0 0 8px; color: var(--muted); }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  th { font-weight: 600; background: var(--alt); }
+  td.reports { white-space: nowrap; }
+  td.reports a + a { margin-left: 14px; }
+  .note { margin-top: 40px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--alt); color: var(--muted); font-size: 0.9rem; }
+  .note p:last-child { margin: 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Quin Agent Scanner: example reports</h1>
+  <p>These are reports from <a href="https://github.com/Gaincontrol-Pte-Ltd/quin-agent-scanner">Quin Agent Scanner</a>, an open-source CLI and GitHub Action that finds every AI agent, MCP server and Agent Skill in a codebase, what each one can do, and what risks it carries. Each report comes from scanning the public example repository of an agent framework.</p>
+  <p>Every framework has two reports:</p>
+  <dl>
+    <dt>Static</dt>
+    <dd>Static analysis only (<code>--no-llm</code>): rule-based detection, no API key, no LLM-written summary.</dd>
+    <dt>With LLM</dt>
+    <dd>The same scan with LLM analysis turned on, which adds a narrative summary, agent goals and classification, and risk signals on top of the static findings.</dd>
+  </dl>
+
+  <h2>Reports</h2>
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Framework</th><th>Source repository</th><th>Reports</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Agno</td><td><a href="https://github.com/agno-agi/agno">agno-agi/agno</a></td><td class="reports"><a href="reports/agno/report-no-llm.html">Static</a><a href="reports/agno/report-llm.html">With LLM</a></td></tr>
+      <tr><td>AutoGen</td><td><a href="https://github.com/microsoft/autogen">microsoft/autogen</a></td><td class="reports"><a href="reports/autogen/report-no-llm.html">Static</a><a href="reports/autogen/report-llm.html">With LLM</a></td></tr>
+      <tr><td>CrewAI</td><td><a href="https://github.com/crewAIInc/crewAI-examples">crewAIInc/crewAI-examples</a></td><td class="reports"><a href="reports/crewai/report-no-llm.html">Static</a><a href="reports/crewai/report-llm.html">With LLM</a></td></tr>
+      <tr><td>Google ADK</td><td><a href="https://github.com/google/adk-samples">google/adk-samples</a></td><td class="reports"><a href="reports/google-adk/report-no-llm.html">Static</a><a href="reports/google-adk/report-llm.html">With LLM</a></td></tr>
+      <tr><td>LangChain</td><td><a href="https://github.com/langchain-ai/rag-from-scratch">langchain-ai/rag-from-scratch</a></td><td class="reports"><a href="reports/langchain/report-no-llm.html">Static</a><a href="reports/langchain/report-llm.html">With LLM</a></td></tr>
+      <tr><td>LangChain Deep Agents</td><td><a href="https://github.com/langchain-ai/deepagents">langchain-ai/deepagents</a></td><td class="reports"><a href="reports/langchain-deep-agents/report-no-llm.html">Static</a><a href="reports/langchain-deep-agents/report-llm.html">With LLM</a></td></tr>
+      <tr><td>LangGraph</td><td><a href="https://github.com/langchain-ai/langgraph-101">langchain-ai/langgraph-101</a></td><td class="reports"><a href="reports/langgraph/report-no-llm.html">Static</a><a href="reports/langgraph/report-llm.html">With LLM</a></td></tr>
+      <tr><td>Mastra</td><td><a href="https://github.com/mastra-ai/weather-agent">mastra-ai/weather-agent</a></td><td class="reports"><a href="reports/mastra/report-no-llm.html">Static</a><a href="reports/mastra/report-llm.html">With LLM</a></td></tr>
+      <tr><td>Microsoft Agent Framework</td><td><a href="https://github.com/microsoft/agent-framework">microsoft/agent-framework</a></td><td class="reports"><a href="reports/microsoft-agent-framework/report-no-llm.html">Static</a><a href="reports/microsoft-agent-framework/report-llm.html">With LLM</a></td></tr>
+      <tr><td>OpenAI Agents SDK</td><td><a href="https://github.com/openai/openai-agents-python">openai/openai-agents-python</a></td><td class="reports"><a href="reports/openai-agents-sdk/report-no-llm.html">Static</a><a href="reports/openai-agents-sdk/report-llm.html">With LLM</a></td></tr>
+      <tr><td>Strands Agents (AWS)</td><td><a href="https://github.com/strands-agents/samples">strands-agents/samples</a></td><td class="reports"><a href="reports/strands-agents/report-no-llm.html">Static</a><a href="reports/strands-agents/report-llm.html">With LLM</a></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>Run it on your own code</h2>
+  <p><code class="cmd">pip install quin-scanner &amp;&amp; quin-scanner scan . --no-llm</code></p>
+
+  <div class="note">
+    <p>All scans were run on 2026-08-29, at a single point in time, to show what Quin detects. They are not security audits, are not endorsed by the scanned projects' maintainers, and may not reflect those repositories' current state. Details are in <a href="https://github.com/Gaincontrol-Pte-Ltd/quin-agent-scanner/blob/main/examples/README.md">examples/README.md</a>. If you think a finding is inaccurate, please <a href="https://github.com/Gaincontrol-Pte-Ltd/quin-agent-scanner/issues">open an issue</a>.</p>
+  </div>
+</main>
+</body>
+</html>
