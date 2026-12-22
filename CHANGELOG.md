@@ -23,6 +23,8 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Detection changes
 
+- Detect Hugging Face smolagents from Python imports and dependency declarations, with PyPI package mapping for vulnerability lookups (#145).
+
 - **Risk findings for MCP servers the repository implements (#120).** Each MCP server found in code (`mcp_servers[]` with `source: code`) now gets an `mcp_risk` artifact per capability it shows: internet access, file write, code execution or credential access. The finding is at the server's constructor line, and its text names the server's scope (production, test or example) and the tools that raised it, for example `Implemented MCP server 'ops' (production) has code execution capability: run_command`. Test and example servers get findings too, so filter on the scope when you only want production code.
 - **MCP capabilities are read from whole words.** The server name and each tool name are split into words, and a capability needs a telling word (`fetch`, `filesystem`, `shell`, `vault`) or an action next to its object (`edit_file`, `run_command`, `browser_navigate`, `get_api_key`). Substring matching flagged `write_email` as file write, `get_secret_word` as credential access, `run_agent` as code execution and `open_nodes` ("node") as code execution; on the quality corpus 13 of its 21 findings for implemented servers were wrong, and the new rules give 6, all right. Configured servers use the same rules, so some config entries gain or lose an `mcp_risk` finding (a server named `brave-search` no longer counts as internet access just for "search", for example).
 

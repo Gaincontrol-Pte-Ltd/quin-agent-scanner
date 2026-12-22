@@ -29,6 +29,7 @@ packages:
   managed-deepagents: "LangChain Deep Agents"
   agno: "Agno"
   phidata: "Agno"
+  smolagents: "smolagents"
   "@mastra/core": "Mastra"
   mastra: "Mastra"
   llama-index: "LlamaIndex"
@@ -120,6 +121,9 @@ ecosystems:
   Agno:
     ecosystem: "PyPI"
     package: "agno"
+  smolagents:
+    ecosystem: "PyPI"
+    package: "smolagents"
   Mastra:
     ecosystem: "npm"
     package: "@mastra/core"
