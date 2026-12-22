@@ -334,13 +334,13 @@ quin-scanner scan-org my-github-org \
 This discovers all repos in the org via the GitHub API, scans each one, and writes per-repo HTML reports to `./report/`.
 
 ```
-Options:
-  -o, --output [json|yaml|html]   Output format (default: html)
-  --output-dir PATH               Directory for reports (default: ./report/)
+Options (the most used ones; full list in the [CLI reference](docs/cli.md#quin-scanner-scan-org)):
+  -o, --output, --format [json|yaml|html|sarif|cyclonedx]   Output format (default: html)
+  -d, --output-dir PATH           Directory for per-repo reports (default: ./report)
   --skip-archived                 Skip archived repositories
   --skip-forks                    Skip forked repositories
   --no-llm                        Skip LLM analysis
-  --config PATH                   Path to scanner-config.yaml
+  -c, --config PATH               Path to scanner-config.yaml
 ```
 
 Requires `GITHUB_TOKEN` with `repo` + `read:org` scopes. Create one at [github.com/settings/tokens](https://github.com/settings/tokens).
