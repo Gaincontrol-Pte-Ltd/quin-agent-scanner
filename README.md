@@ -364,6 +364,7 @@ Quin detects AI usage across these frameworks and SDKs:
 | Microsoft Agent Framework | Python |
 | LangChain Deep Agents | Python, TypeScript |
 | Agno (formerly Phidata) | Python |
+| smolagents (Hugging Face) | Python |
 | Mastra | TypeScript |
 | Databricks Agent Framework | Python |
 | LlamaIndex | Python, Node.js |

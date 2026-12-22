@@ -91,6 +91,25 @@ class TestDetectFramework:
         findings = [_finding("CodePatternScanner", "from agno.agent import Agent")]
         assert _detect_framework(findings) == "Agno"
 
+    def test_dependency_smolagents(self):
+        findings = [_finding("DependencyScanner", "smolagents>=1.0.0")]
+        assert _detect_framework(findings) == "smolagents"
+
+    def test_code_pattern_smolagents(self):
+        for match_text in ("from smolagents import CodeAgent", "import smolagents", "from smolagents.agents import ToolCallingAgent"):
+            findings = [_finding("CodePatternScanner", match_text)]
+            assert _detect_framework(findings) == "smolagents"
+
+    def test_smolagents_near_miss(self):
+        findings = [
+            _finding("DependencyScanner", "smolagents_extra>=1.0"),
+            _finding("CodePatternScanner", "import smolagents_extra"),
+        ]
+        assert _detect_framework(findings) == "unknown"
+
+    def test_smolagents_declared_package(self):
+        assert _detect_framework([], {"smolagents"}) == "smolagents"
+
     def test_dependency_mastra(self):
         findings = [_finding("DependencyScanner", "@mastra/core@^1.0.0")]
         assert _detect_framework(findings) == "Mastra"

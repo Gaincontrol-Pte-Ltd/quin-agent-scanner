@@ -203,6 +203,13 @@ patterns:
   - pattern: "import\\s+agno\\b"
     language: python
     capability_tag: llm-api
+  # Hugging Face smolagents
+  - pattern: "from\\s+smolagents\\b"
+    language: python
+    capability_tag: llm-api
+  - pattern: "import\\s+smolagents\\b"
+    language: python
+    capability_tag: llm-api
   # Browser Use
   - pattern: "from\\s+browser_use\\b"
     language: python

@@ -937,6 +937,9 @@ def _detect_framework(findings: list, declared_packages: set[str] | frozenset[st
         # Agno (formerly Phidata) — self-imports
         (re.compile(r"from\s+agno\b", re.IGNORECASE), "Agno"),
         (re.compile(r"import\s+agno\b", re.IGNORECASE), "Agno"),
+        # Hugging Face smolagents — self-imports
+        (re.compile(r"from\s+smolagents\b", re.IGNORECASE), "smolagents"),
+        (re.compile(r"import\s+smolagents\b", re.IGNORECASE), "smolagents"),
         # Mastra — self-imports
         (re.compile(r"from\s+['\"]@mastra/core", re.IGNORECASE), "Mastra"),
         # Browser Use — self-imports
