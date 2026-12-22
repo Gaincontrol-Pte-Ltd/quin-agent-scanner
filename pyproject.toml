@@ -5,10 +5,12 @@ description = "Scan repositories to detect GenAI and Agentic AI applications, id
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"
-authors = [
-    { name = "Quin Agent Scanner Contributors" },
+authors = [{ name = "Gaincontrol" }]
+keywords = [
+    "ai", "scanner", "security", "agent", "llm", "genai", "compliance", "governance",
+    "ai-security", "agentic-ai", "mcp", "model-context-protocol", "agent-skills",
+    "prompt-injection", "sarif", "cyclonedx", "ai-bom", "owasp",
 ]
-keywords = ["ai", "scanner", "security", "agent", "llm", "genai", "compliance", "governance"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Environment :: Console",
