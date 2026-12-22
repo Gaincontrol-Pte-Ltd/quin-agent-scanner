@@ -1,33 +1,30 @@
 # Quin Agent Scanner
 
-> Nothing in your codebase is hidden from Quin.
+**Find every AI agent, MCP server and Agent Skill in your codebase, what each one can do, and what risks it carries, in one command.**
 
+[![PyPI version](https://img.shields.io/pypi/v/quin-scanner.svg)](https://pypi.org/project/quin-scanner/)
+[![PyPI downloads](https://img.shields.io/pypi/dm/quin-scanner.svg)](https://pypi.org/project/quin-scanner/)
+[![CI](https://github.com/Gaincontrol-Pte-Ltd/quin-agent-scanner/actions/workflows/ci.yml/badge.svg)](https://github.com/Gaincontrol-Pte-Ltd/quin-agent-scanner/actions/workflows/ci.yml)
+[![GitHub Marketplace](https://img.shields.io/badge/Marketplace-Quin%20Agent%20Scanner-blue?logo=github)](https://github.com/marketplace/actions/quin-agent-scanner)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
-[![GitHub Marketplace](https://img.shields.io/badge/Marketplace-Quin%20Agent%20Scanner-blue?logo=github)](https://github.com/marketplace/actions/quin-agent-scanner)
+[![GitHub stars](https://img.shields.io/github/stars/Gaincontrol-Pte-Ltd/quin-agent-scanner?style=social)](https://github.com/Gaincontrol-Pte-Ltd/quin-agent-scanner)
 
-Named after [Bao Qingtian](https://gaincontrol.ai/about) -- the incorruptible judge of the Song Dynasty who saw through every deception -- **Quin** is an open-source CLI tool by [Gaincontrol](https://gaincontrol.ai/) that scans any codebase to detect AI agents, extract system prompts, classify risk, and produce compliance-ready reports.
+![Quin Scanner Demo](docs/quin-demo.gif)
 
-Point Quin at a repo and get back: every AI agent, what it does, what tools it has, and what risks it carries -- in a single HTML report.
+Quin is an open-source CLI and GitHub Action by [Gaincontrol](https://gaincontrol.ai/). Point it at a repository and get back every AI agent, its system prompt, its tools and MCP servers, the models it calls and the risks it carries, in an HTML, JSON, SARIF or CycloneDX AI-BOM report. It works on LangChain, CrewAI, OpenAI Agents SDK, Google ADK and [25+ other frameworks](#supported-frameworks), and runs without an API key (`--no-llm`).
 
-Learn more at [gaincontrol.ai/quin](https://gaincontrol.ai/quin).
+```bash
+pip install quin-scanner
+quin-scanner scan ./path/to/repo --no-llm          # whole-repo AI inventory, HTML report in ./report/
+quin-scanner skills scan ./some-skill               # check an Agent Skill before you install it
+```
 
-> **Note:** Scan results are provided **as-is** and may be incomplete, inaccurate, or contain false positives/negatives. **Always review and validate findings independently before making security, compliance, or architectural decisions based on them.** The authors and contributors of Quin accept no responsibility or liability for any actions taken, or not taken, based on the output of this tool. If you encounter any issues, please [open an issue](https://github.com/Gaincontrol-Pte-Ltd/quin-agent-scanner/issues) or email us at [pixiedust@gaincontrol.ai](mailto:pixiedust@gaincontrol.ai) -- your feedback helps us improve the scanner.
+**See it first:** [example reports](https://gaincontrol-pte-ltd.github.io/quin-agent-scanner/) from scanning the public example repositories of LangChain, CrewAI, AutoGen, Google ADK, OpenAI Agents SDK and more.
 
----
+Named after [Bao Qingtian](https://gaincontrol.ai/about), the incorruptible judge of the Song Dynasty who saw through every deception. Learn more at [gaincontrol.ai/quin](https://gaincontrol.ai/quin).
 
-## About Gaincontrol
-
-Quin is built by [Gaincontrol](https://gaincontrol.ai/), headquartered in Singapore. We build the infrastructure enterprises need to run AI agents safely.
-
-| Product | What it does |
-|---|---|
-| **[Quin](https://gaincontrol.ai/quin)** | AI Agent Scanner -- see every agent, trust nothing blindly |
-| **[Zino](https://gaincontrol.ai/)** | AI Identity Governance -- every agent operates only within its granted authority |
-| **[Drona](https://gaincontrol.ai/)** | Safe Execution Fabric -- deterministic execution for probabilistic AI |
-
-- **Website:** [gaincontrol.ai](https://gaincontrol.ai/)
-- **Contact:** [pixiedust@gaincontrol.ai](mailto:pixiedust@gaincontrol.ai)
+> Findings are evidence for review, not proof that an application is safe or unsafe. See the [disclaimer](#disclaimer).
 
 ---
 
@@ -171,14 +168,6 @@ quin-scanner scan ./path/to/repo --config scanner-config.yaml --vuln-search-prov
 
 ---
 
-### Zino governed-agent detection
-
-Pass `--detect-zino` to also check whether the code uses the Zino SDK. The report then includes a `governance` section classifying the repo as `governed` (SDK imported/initialised or hook/plugin/config present), `declared_only` (listed as a dependency but never used), `ungoverned` (AI app with no Zino) or `not_applicable`. Off by default; also settable via `governance: {detect_zino: true}` in the config file.
-
-```bash
-quin-scanner scan ./my-agent --detect-zino --no-llm
-```
-
 ### Scan a skill before installing it
 
 See the [skills scanning guide](docs/skills-scanning.md) for verdicts, baselines, CI examples and limits.
@@ -215,6 +204,14 @@ quin-scanner scan . --skills-baseline skills-baseline.yaml
 ```
 
 The baseline file lists one fingerprint per finding with its rule, skill and file (no evidence, no line numbers), plus an empty `note` you can fill in. Scan the same target root you baselined, since file paths are part of the fingerprint. See [docs/skill-rules.md](docs/skill-rules.md#baselines).
+
+### Zino governed-agent detection
+
+Pass `--detect-zino` to also check whether the code uses the Zino SDK. The report then includes a `governance` section classifying the repo as `governed` (SDK imported/initialised or hook/plugin/config present), `declared_only` (listed as a dependency but never used), `ungoverned` (AI app with no Zino) or `not_applicable`. Off by default; also settable via `governance: {detect_zino: true}` in the config file.
+
+```bash
+quin-scanner scan ./my-agent --detect-zino --no-llm
+```
 
 ## CLI Reference
 
@@ -319,11 +316,7 @@ The skills scanner runs as part of this scan, so high and critical findings in A
 
 ---
 
-## Demo
-
-![Quin Scanner Demo](docs/quin-demo.gif)
-
-**Sample Report Walkthrough:**
+## Report Walkthrough
 
 ![Report Walkthrough](docs/report-walkthrough.gif)
 
@@ -396,7 +389,7 @@ Also detects vector databases (ChromaDB, Pinecone, Qdrant, Weaviate, FAISS, pgve
 
 ## Example Reports
 
-Sample HTML reports for several supported frameworks live in [`examples/reports/`](examples/reports/), each generated by scanning that framework's public example repository -- see the [examples index](examples/README.md) for the full list and links.
+Sample HTML reports for several supported frameworks live in [`examples/reports/`](examples/reports/), each generated by scanning that framework's public example repository -- see the [examples index](examples/README.md) for the full list and links. Browse them rendered at [gaincontrol-pte-ltd.github.io/quin-agent-scanner](https://gaincontrol-pte-ltd.github.io/quin-agent-scanner/).
 
 > **Disclaimer:** These example reports were generated as-is, by scanning the listed public repositories at a single point in time, purely to demonstrate Quin's capabilities. They are not audits, are not endorsed by the scanned projects' maintainers, and may not reflect those repositories' current state. If you are a maintainer of a scanned repository, or otherwise believe any finding in an example report is inaccurate, please [open an issue](https://github.com/Gaincontrol-Pte-Ltd/quin-agent-scanner/issues) or email [pixiedust@gaincontrol.ai](mailto:pixiedust@gaincontrol.ai).
 
@@ -510,6 +503,27 @@ Quin 1.x is stable: the CLI and its exit codes, the JSON/YAML report schema, SAR
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+---
+
+## Disclaimer
+
+Scan results are provided **as-is** and may be incomplete, inaccurate, or contain false positives/negatives. **Always review and validate findings independently before making security, compliance, or architectural decisions based on them.** The authors and contributors of Quin accept no responsibility or liability for any actions taken, or not taken, based on the output of this tool. If you encounter any issues, please [open an issue](https://github.com/Gaincontrol-Pte-Ltd/quin-agent-scanner/issues) or email us at [pixiedust@gaincontrol.ai](mailto:pixiedust@gaincontrol.ai) -- your feedback helps us improve the scanner.
+
+---
+
+## About Gaincontrol
+
+Quin is built by [Gaincontrol](https://gaincontrol.ai/), headquartered in Singapore. We build the infrastructure enterprises need to run AI agents safely.
+
+| Product | What it does |
+|---|---|
+| **[Quin](https://gaincontrol.ai/quin)** | AI Agent Scanner -- see every agent, trust nothing blindly |
+| **[Zino](https://gaincontrol.ai/)** | AI Identity Governance -- every agent operates only within its granted authority |
+| **[Drona](https://gaincontrol.ai/)** | Safe Execution Fabric -- deterministic execution for probabilistic AI |
+
+- **Website:** [gaincontrol.ai](https://gaincontrol.ai/)
+- **Contact:** [pixiedust@gaincontrol.ai](mailto:pixiedust@gaincontrol.ai)
 
 ---
 

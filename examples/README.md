@@ -14,7 +14,7 @@ supported agent framework. Two variants are provided per framework:
 > their maintainers, and may not reflect those repositories' current state (the source repos
 > continue to change after the scan date). Static-analysis findings can also contain false
 > positives/negatives, and LLM-synthesized narrative content can be inaccurate --
-> see the note in the [main README](../README.md#quin-agent-scanner) for the general
+> see the [disclaimer in the main README](../README.md#disclaimer) for the general
 > as-is disclaimer that applies to every Quin scan.
 >
 > **If you maintain one of the scanned repositories, or otherwise believe any finding in

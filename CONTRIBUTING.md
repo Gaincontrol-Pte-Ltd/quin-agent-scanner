@@ -175,4 +175,4 @@ If your contribution fits a planned drop, reference it in your PR.
 
 ## Questions?
 
-Open a [GitHub Discussion](https://github.com/quin-scanner/quin-agent-scanner/discussions) or file an issue.
+Open a [GitHub Discussion](https://github.com/Gaincontrol-Pte-Ltd/quin-agent-scanner/discussions) or file an issue.

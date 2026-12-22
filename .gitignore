@@ -63,3 +63,6 @@ report/*.yml
 /commit-message-1.txt
 /commit-message-2.txt
 .corpus-cache/
+
+# Internal notes (not for the public repo)
+.antigravity/
