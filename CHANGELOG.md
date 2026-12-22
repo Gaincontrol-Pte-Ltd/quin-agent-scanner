@@ -11,6 +11,7 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The README's `scan-org` options list matches the CLI again (`--format` alias, `sarif`/`cyclonedx` values, `-d`/`-c` short forms) and links to the full generated list in `docs/cli.md`.
 - The README has a GitHub Marketplace badge that links to the Action's listing.
 - The README opens with a one-line summary, the demo GIF, a three-line quick start and a link to the example reports, and has new PyPI version, PyPI downloads, CI and GitHub stars badges. "Scan a skill before installing it" now comes before "Zino governed-agent detection", the "Demo" section is now "Report Walkthrough", and the as-is disclaimer and "About Gaincontrol" have moved to the end. No content was removed.
 - The example reports are published on GitHub Pages at [gaincontrol-pte-ltd.github.io/quin-agent-scanner](https://gaincontrol-pte-ltd.github.io/quin-agent-scanner/) by a new `pages.yml` workflow, with a landing page in `.github/pages/index.html`.
