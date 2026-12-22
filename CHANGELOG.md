@@ -21,6 +21,15 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Internal planning notes (`.antigravity/`) are no longer in the repository.
 
+### Detection changes
+
+- **Risk findings for MCP servers the repository implements (#120).** Each MCP server found in code (`mcp_servers[]` with `source: code`) now gets an `mcp_risk` artifact per capability it shows: internet access, file write, code execution or credential access. The finding is at the server's constructor line, and its text names the server's scope (production, test or example) and the tools that raised it, for example `Implemented MCP server 'ops' (production) has code execution capability: run_command`. Test and example servers get findings too, so filter on the scope when you only want production code.
+- **MCP capabilities are read from whole words.** The server name and each tool name are split into words, and a capability needs a telling word (`fetch`, `filesystem`, `shell`, `vault`) or an action next to its object (`edit_file`, `run_command`, `browser_navigate`, `get_api_key`). Substring matching flagged `write_email` as file write, `get_secret_word` as credential access, `run_agent` as code execution and `open_nodes` ("node") as code execution; on the quality corpus 13 of its 21 findings for implemented servers were wrong, and the new rules give 6, all right. Configured servers use the same rules, so some config entries gain or lose an `mcp_risk` finding (a server named `brave-search` no longer counts as internet access just for "search", for example).
+
+### Fixed
+
+- **Every configured MCP server and its risk findings reach `artifacts`.** Config entries have no line number, so deduplication by location kept only the first server of each MCP config file and dropped every `mcp_risk` finding; they were only in the raw `inventory`. `mcp_servers` was not affected.
+
 ## [1.1.1] — 2026-12-16
 
 **Patch release so the GitHub Action can be listed on the GitHub Marketplace.** The report schema (`schema_version` 1.1), CLI, exit codes, rule IDs, config, baseline and Action inputs and outputs are unchanged from `1.1.0`, and scan results are identical. The Action's `description` now fits the Marketplace limit, and the README and version examples are brought up to date.

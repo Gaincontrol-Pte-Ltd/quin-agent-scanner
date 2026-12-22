@@ -43,7 +43,11 @@ from quin_scanner.vuln_checker import VulnChecker, parse_framework_ref
 from quin_scanner.repo_accessor import RepoAccessor
 from quin_scanner.file_fingerprint import compute_file_fingerprint
 from quin_scanner.scanners.zino import ZinoScanner, classify_governance
-from quin_scanner.scanners.mcp_scanner import discover_implemented_mcp_servers, discover_mcp_servers
+from quin_scanner.scanners.mcp_scanner import (
+    discover_implemented_mcp_servers,
+    discover_mcp_servers,
+    implemented_mcp_risk_findings,
+)
 from quin_scanner.scanners.base import BaseScanner, EvidenceProducer
 from quin_scanner.scanners.ci_scanner import CIScanner
 from quin_scanner.scanners.code_pattern import CodePatternScanner
@@ -414,8 +418,8 @@ def _extract_mcp_servers(findings: list[ScanFinding]) -> list[MCPServer]:
     """Extract MCPServer entries from MCPScanner findings (no LLM)."""
     servers: list[MCPServer] = []
     for f in findings:
-        if f.scanner_name != "MCPScanner":
-            continue
+        if f.scanner_name != "MCPScanner" or f.category == "mcp_risk":
+            continue   # a risk finding describes a server already listed, it is not one
         text = f.match_text.lower()
         if text.startswith("stdio") or "stdio" in text:
             transport = "stdio"
@@ -1300,6 +1304,13 @@ class ScanOrchestrator:
         if "mcp" in config.enabled_scanners:
             implemented, mcp_tool_sites = discover_implemented_mcp_servers(cached_accessor, file_index)
             mcp_servers = mcp_servers + implemented
+            # Capability findings for implemented servers (#120). Added after discovery, which needs the scan's
+            # file index; each is distinct (one server and signal), so they skip deduplication.
+            risk_findings = implemented_mcp_risk_findings(implemented)
+            if risk_findings:
+                all_findings.extend(risk_findings)
+                inventory.extend(f.to_dict() for f in risk_findings)
+                findings_by_scanner["MCPScanner"] = findings_by_scanner.get("MCPScanner", 0) + len(risk_findings)
         # Stable IDs (#122) before the inventory is resolved: implemented MCP tools link to their server's ID.
         assign_mcp_server_ids(mcp_servers)
         infra = _extract_infra(all_findings)
@@ -1672,11 +1683,22 @@ class ScanOrchestrator:
             return (f.confidence, f.scanner_name != "CodePatternScanner")
 
         best: dict[tuple, ScanFinding] = {}
+        mcp: dict[tuple, dict[tuple, ScanFinding]] = {}
         for f in findings:
             key = (f.file_path, f.line_number, f.capability_tag)
             if key not in best or rank(f) > rank(best[key]):
                 best[key] = f
-        return list(best.values())
+            if f.scanner_name == "MCPScanner":
+                mcp.setdefault(key, {}).setdefault((f.category, f.match_text), f)
+        kept: list[ScanFinding] = []
+        for key, winner in best.items():
+            if winner.scanner_name == "MCPScanner":
+                # Each MCP finding is one server or one of its risk signals. Config entries have no line, so keyed on
+                # location alone only the first server of each config file survived, and none of its risk findings.
+                kept.extend(mcp[key].values())
+            else:
+                kept.append(winner)
+        return kept
 
     @staticmethod
     def _aggregate_confidence(findings: list[ScanFinding]) -> float:
